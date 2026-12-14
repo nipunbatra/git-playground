@@ -107,11 +107,21 @@ function move(r, id, action) {
 }
 function save(r, msg, files, parents) {
   check(r.serial < 240, 'Trail full. Reset to start another run.')
-  // Synthetic, short, stable IDs allow exact replay after Undo.
-  const id = (Math.imul(++r.serial, 0x2c1937b) >>> 0)
-    .toString(16)
-    .padStart(8, '0')
-    .slice(-7)
+  // Keep existing exercise fixtures addressable by saved progress. For new
+  // work, derive a repeatable teaching ID from the commit inputs, not a Git SHA.
+  let hash = Math.imul(++r.serial, 0x2c1937b)
+  if (!r.fixtureIds) {
+    const snapshot = Object.keys(files)
+      .sort()
+      .map((k) => [k, files[k]])
+    const content = JSON.stringify([msg, parents.filter(Boolean), snapshot])
+    for (let i = 0; i < content.length; i++)
+      hash = Math.imul(hash ^ content.charCodeAt(i), 16777619)
+  }
+  let id
+  do {
+    id = (hash++ >>> 0).toString(16).padStart(8, '0').slice(-7)
+  } while (Object.hasOwn(r.commits, id))
   r.commits[id] = {
     id,
     msg,
@@ -218,16 +228,26 @@ function patch(r, id, reverse = false) {
   return commit(r, reverse ? 'Revert "' + c.msg + '"' : c.msg)
 }
 function diff(a, b, files = changes(a, b)) {
+  // Trim shared context so editing a single line doesn't paint the entire file.
+  const lines = (value) => (value === undefined ? [] : value.split('\n'))
   return files
     .filter((k) => a[k] !== b[k])
-    .map((k) =>
-      [
+    .map((k) => {
+      const left = lines(a[k]),
+        right = lines(b[k])
+      let start = 0,
+        end = 0,
+        limit = Math.min(left.length, right.length)
+      while (start < limit && left[start] === right[start]) start++
+      while (start + end < limit && left.at(-1 - end) === right.at(-1 - end))
+        end++
+      return [
         '--- ' + k,
         '+++ ' + k,
-        ...(a[k] === undefined ? [] : a[k].split('\n').map((x) => '-' + x)),
-        ...(b[k] === undefined ? [] : b[k].split('\n').map((x) => '+' + x)),
-      ].join('\n'),
-    )
+        ...left.slice(start, left.length - end).map((x) => '-' + x),
+        ...right.slice(start, right.length - end).map((x) => '+' + x),
+      ].join('\n')
+    })
     .join('\n')
 }
 export function ignored(r, k) {
@@ -857,6 +877,7 @@ export function execute(before, line) {
 }
 export function seed() {
   const r = empty()
+  r.fixtureIds = true
   r.initialized = true
   function step(msg, files) {
     Object.assign(r.work, files)
@@ -874,6 +895,7 @@ export function seed() {
   r.branch = 'main'
   load(r, head(r))
   move(r, head(r), 'switch: main')
+  delete r.fixtureIds
   return r
 }
 export function write(before, path, text) {

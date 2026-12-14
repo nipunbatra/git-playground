@@ -7,22 +7,21 @@ import {
   CheckCircle,
   ArrowClockwise,
   FilePy,
+  FileText,
   Terminal,
   Lightbulb,
   X,
-  GitCommit,
-  Check,
   CaretRight,
-  FolderOpen,
   Cloud,
   Desktop,
   MapTrifold,
 } from '@phosphor-icons/react'
 import { Fox } from './art'
-import { Graph, IconBtn } from './Board'
-import { head, tree, changes, ancestors } from './git'
-import { file, total } from './firstSteps'
-import { lessons, groups, journey, attempt, key } from './path'
+import Workspace from './Workspace'
+import { IconBtn } from './Board'
+import { head, ancestors } from './git'
+import { file } from './firstSteps'
+import { lessons, groups, journey, attempt, key, inspect } from './path'
 import './school.css'
 
 const read = (k, otherwise) => {
@@ -41,12 +40,36 @@ const store = (k, val) => {
   }
 }
 const initial = () => ({ i: 0, answers: [] })
-function restore(lesson) {
+// Carry the learner’s commit messages through the Python story. A direct
+// link can also start at any chapter with a known, working repository.
+function startingPoint(lesson) {
+  const prev = { repair: 'save', practice: 'repair', share: 'practice' }[
+    lesson.id
+  ]
+  if (prev) {
+    const l = lessons.find((x) => x.id === prev),
+      state = read(prev, null)
+    // A learner may jump via Lessons after saving or restoring, before
+    // answering the closing question or inspecting the log.
+    const checkpoint = l.steps.findLastIndex((s) =>
+      /^git (restore|commit) /.test(s.cmd || ''),
+    )
+    if (checkpoint >= 0 && state?.answers?.length > checkpoint) {
+      try {
+        return journey(l, state.answers, startingPoint(l)).r
+      } catch {}
+    }
+  }
+  if (lesson.id === 'practice')
+    return startingPoint(lessons.find((x) => x.id === 'repair'))
+  return lesson.setup()
+}
+function restore(lesson, start) {
   const p = read(lesson.id, initial())
   try {
     if (!lesson.steps[p.i] || ![p.i, p.i + 1].includes(p.answers.length))
       return initial()
-    journey(lesson, p.answers)
+    journey(lesson, p.answers, start)
     return p
   } catch {
     return initial()
@@ -89,29 +112,6 @@ function Python({ code, output }) {
     </div>
   )
 }
-function Versions({ r }) {
-  const [selected, select] = useState(head(r))
-  const history = ancestors(r, head(r))
-  return (
-    <div className="versions">
-      {history.map((id) => (
-        <button
-          key={id}
-          aria-pressed={selected === id}
-          onClick={() => select(id)}
-        >
-          <GitCommit />
-          {history.length > 1 && <code>{id}</code>}
-          <span>{r.commits[id].msg}</span>
-        </button>
-      ))}
-      <div className="versionText">
-        {file} <code>{tree(r, selected)[file]?.split('\n')[1]}</code>
-        <strong>Output {total(tree(r, selected)[file])}</strong>
-      </div>
-    </div>
-  )
-}
 function Remote({ r }) {
   const left = ancestors(r, head(r)).length,
     right = ancestors(r, r.origin?.main || null).length
@@ -129,149 +129,46 @@ function Remote({ r }) {
     </div>
   )
 }
-function Snapshot({ r }) {
-  return (
-    <div className="selectedFile">
-      <span>{file} on disk</span>
-      <code>{r.work[file].split('\n')[1]}</code>
-      <span>Selected for the next version</span>
-      <code>{r.index[file].split('\n')[1]}</code>
-    </div>
-  )
-}
 function Evidence({ lesson, step, done, session }) {
-  const { r, output, before, line } = session
+  const { r, output } = session
   const view = done ? step.out || step.view : step.view
-  if (view === 'code')
-    return <Python code={r.work[file]} output={done ? output : null} />
-  if (view === 'select') return <Snapshot r={r} />
-  if (view === 'remote') return <Remote r={r} />
-  if (view === 'history') return <Versions r={r} />
-  if (view === 'folder')
+  if (!done && step.editor) return null
+  if (lesson.id === 'save' && done && !step.cmd && !step.choices)
     return (
-      <div className="folder">
-        <FolderOpen size={24} />
-        fest / tickets.py<span>0 saved versions</span>
+      <div className="python terminalIntro">
+        <div className="pyName">
+          <Terminal /> Practice terminal · example
+        </div>
+        <pre>
+          <em>$ </em>git init
+        </pre>
       </div>
     )
-  if (view === 'diff')
+  if (view === 'code')
+    return (
+      <Python
+        code={r.work[file]}
+        output={done && step.action ? output : null}
+      />
+    )
+  if (lesson.id === 'share' && (!step.choices || done)) return <Remote r={r} />
+  if (!done || step.choices) return null
+  if (step.editor) return <pre className="readout">{r.work[step.editor]}</pre>
+  if (view === 'diff') {
+    const old = r.index[file].split('\n'),
+      now = r.work[file].split('\n')
+    const idx = old.findIndex((l, i) => l !== now[i])
     return (
       <div className="difference">
-        <code>− {r.index[file].split('\n')[2]}</code>
-        <code>+ {r.work[file].split('\n')[2]}</code>
-      </div>
-    )
-  if (!done || step.choices) return null
-  if ([1, 4, 19].includes(lesson.mission))
-    return (
-      <>
-        {output && /^git (status|diff)/.test(line) && (
-          <pre className="readout">{output}</pre>
-        )}
-        <div className="selectedFile">
-          {[
-            ['map.txt on disk', r.work],
-            ['Selected for next commit', r.index],
-            ['Latest commit', tree(r)],
-          ].map(([name, files]) => (
-            <React.Fragment key={name}>
-              <span>{name}</span>
-              <code>{files['map.txt']}</code>
-            </React.Fragment>
-          ))}
-        </div>
-      </>
-    )
-  if (
-    output &&
-    (!lesson.mission ||
-      /^(git (status|log|diff|show|reflog|blame|remote -v|bisect)|cat )/.test(
-        line,
-      ))
-  )
-    return <pre className="readout">{output}</pre>
-  if (!lesson.mission) return null
-  if (r.conflicts.length)
-    return <pre className="readout">{r.work[r.conflicts[0]]}</pre>
-  if (lesson.mission >= 21 && lesson.mission <= 25 && r.origin) {
-    const name = step.cmd.includes('scout') ? 'scout' : 'main'
-    return (
-      <div className="selectedFile">
-        {[
-          ['Your branch', r.branches[name]],
-          ['Last known remote', r.tracking[name]],
-          ['Team branch', r.origin[name]],
-        ].map(([title, id]) => (
-          <React.Fragment key={title}>
-            <span>{title}</span>
-            <code>{id ? r.commits[id].msg : 'Empty'}</code>
-          </React.Fragment>
-        ))}
+        <code>− {old[idx]}</code>
+        <code>+ {now[idx]}</code>
       </div>
     )
   }
-  if (
-    /^git (branch|switch|merge|rebase|cherry-pick|tag)\b/.test(line) ||
-    (step.cmd.startsWith('git commit') && [7, 13, 30].includes(lesson.mission))
-  )
-    return <BranchPicture r={r} lesson={lesson} />
-  const rows = []
-  const compare = (label, a, b) => {
-    for (const k of changes(a, b))
-      rows.push([label + ' · ' + k, b[k] ?? 'Removed'])
-  }
-  compare('File', before.work, r.work)
-  compare('Selected', before.index, r.index)
-  if (head(r) !== head(before))
-    rows.push(['Saved version', r.commits[head(r)]?.msg])
-  if (!rows.length)
-    return output ? <pre className="readout">{output}</pre> : null
-  return (
-    <div className="selectedFile">
-      {rows.map(([title, v]) => (
-        <React.Fragment key={title}>
-          <span>{title}</span>
-          <code>{v}</code>
-        </React.Fragment>
-      ))}
-    </div>
-  )
-}
-function BranchPicture({ r, lesson }) {
-  const [selected, select] = useState(null)
-  const c = r.commits[selected]
-  const entries = Object.entries(r.branches).filter(
-    ([k]) => k !== 'scout' || [12, 13, 14, 15, 26].includes(lesson.mission),
-  )
-  const visible = { ...r, branches: Object.fromEntries(entries) }
-  const labels = entries.map(([k, v]) => [
-    k + (k === r.branch ? ' · current' : ''),
-    r.commits[v].msg,
-  ])
-  if (!r.branch) labels.push(['Current position', r.commits[head(r)].msg])
-  for (const [tag, id] of Object.entries(r.tags))
-    labels.push(['Tag ' + tag, r.commits[id].msg])
-  return (
-    <>
-      <div className="selectedFile">
-        {labels.map(([k, v]) => (
-          <React.Fragment key={k}>
-            <span>{k}</span>
-            <code>{v}</code>
-          </React.Fragment>
-        ))}
-      </div>
-      <details className="simpleGraph">
-        <summary>See how the versions connect</summary>
-        <Graph r={visible} open={({ id }) => select(id)} teaching />
-        <p>
-          {c
-            ? c.id + ' · ' + c.msg + ' · ' + Object.keys(c.tree).join(', ')
-            : 'The fox marks your position (HEAD). Arrows point to earlier versions. Select a dot to inspect it.'}
-        </p>
-      </details>
-    </>
-  )
+  if (output) return <pre className="readout">{output}</pre>
+  if (step.cmd?.startsWith('git diff'))
+    return <pre className="readout">No differences.</pre>
+  return null
 }
 function CourseMenu({ close, lesson, restart }) {
   const ref = useRef()
@@ -297,7 +194,7 @@ function CourseMenu({ close, lesson, restart }) {
         </div>
         <div className="dialogBody">
           <p>
-            New here? Start with Python. You can pause after any step and return
+            New here? Start with Python. Progress saves after each step. Return
             on this device.
           </p>
           {groups.map((title, i) => (
@@ -347,9 +244,78 @@ function CourseMenu({ close, lesson, restart }) {
     </dialog>
   )
 }
-function Command({ step, answer, error }) {
-  const [text, edit] = useState(step.recall ? '' : step.cmd)
-  const [hint, help] = useState(false)
+function Editor({ r, step, answer, error, clear }) {
+  const original = r.work[step.editor] || ''
+  const [draft, edit] = useState(original)
+  const area = useRef()
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        answer(draft)
+      }}
+    >
+      <div className="python editable">
+        <label className="pyName" htmlFor="fileEdit">
+          {step.editor === file ? <FilePy size={21} /> : <FileText size={21} />}
+          {step.editor}
+          <span>{draft !== original ? 'Unsaved edit' : 'Edit here'}</span>
+        </label>
+        <textarea
+          spellCheck={false}
+          ref={area}
+          rows={Math.max(3, original.split('\n').length)}
+          id="fileEdit"
+          value={draft}
+          onChange={(e) => {
+            edit(e.target.value)
+            clear()
+          }}
+          autoCorrect="off"
+          autoComplete="off"
+          autoCapitalize="off"
+          maxLength={4000}
+          onKeyDown={(e) => {
+            if (
+              (e.ctrlKey || e.metaKey) &&
+              (e.key === 'Enter' || e.key.toLowerCase() === 's')
+            ) {
+              e.preventDefault()
+              answer(draft)
+            }
+          }}
+        />
+      </div>
+      {error && (
+        <p className="correction" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="commandEnd">
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            edit(original)
+            clear()
+            area.current.focus()
+          }}
+        >
+          <ArrowClockwise />
+          Reset edit
+        </button>
+        <button className="goButton">
+          <Play weight="fill" />
+          {step.button}
+        </button>
+      </div>
+    </form>
+  )
+}
+function Command({ step, answer, error, r, clear }) {
+  const [text, edit] = useState('')
+  const [hint, help] = useState(0)
+  const [report, show] = useState(null)
   const input = useRef()
   useLayoutEffect(() => {
     const field = input.current
@@ -361,74 +327,94 @@ function Command({ step, answer, error }) {
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
   }, [text])
+  function run(e) {
+    e.preventDefault()
+    const result = attempt(step, r, text)
+    const out = !result.ok && inspect(r, text)
+    if (!result.ok && out != null) {
+      clear()
+      show('$ ' + text + '\n' + out)
+      edit('')
+      input.current.focus()
+    } else {
+      show(null)
+      answer(text)
+      if (!result.ok) input.current.focus()
+    }
+  }
+  const sample = !step.recall || hint === 2
   return (
-    <form
-      className="oneCommand"
-      onSubmit={(e) => {
-        e.preventDefault()
-        answer(text)
-      }}
-    >
+    <form className="oneCommand" onSubmit={run}>
+      {sample && (
+        <div className="example">
+          <span>
+            {step.cmd.startsWith('git commit')
+              ? 'Example · write your own message'
+              : 'Type this command'}
+          </span>
+          <code>{step.cmd}</code>
+        </div>
+      )}
+      {!sample && hint === 1 && <p className="clue">{step.recall}</p>}
       <label htmlFor="singleCommand">
-        <Terminal weight="bold" />
-        {step.recall ? 'Type a command' : 'Practice terminal'}
+        <Terminal />
+        Practice terminal
       </label>
-      <div>
+      <div className="typeLine">
         <span aria-hidden>$</span>
         <textarea
-          rows={1}
-          wrap="soft"
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-              e.preventDefault()
-              answer(text)
-            }
-          }}
           id="singleCommand"
           ref={input}
+          spellCheck={false}
+          rows={1}
           autoComplete="off"
+          autoCorrect="off"
           autoCapitalize="off"
-          spellCheck="false"
-          placeholder="Type your command here"
+          placeholder="Type here, then press Enter"
           value={text}
-          onChange={(e) => edit(e.target.value.replace(/[\r\n]+/g, ' '))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) run(e)
+          }}
+          onChange={(e) => {
+            edit(e.target.value.replace(/[\r\n]+/g, ' '))
+            clear()
+          }}
         />
       </div>
       {error && (
-        <p className="correction" role="alert">
+        <p role="alert" className="correction">
+          {text.trim() && <code className="attempted">$ {text}</code>}
           {error}
         </p>
       )}
-      {hint && <p className="clue">{step.recall}</p>}
+      {report && (
+        <>
+          <pre className="readout" role="status">
+            {report}
+          </pre>
+          <span className="inspectNotice">
+            You checked the project. Your task is still open.
+          </span>
+        </>
+      )}
       <div className="commandEnd">
-        {step.recall && !hint ? (
-          <button
-            className="secondary"
-            type="button"
-            onClick={() => help(true)}
-          >
-            <Lightbulb />
-            Hint
-          </button>
-        ) : hint || text !== step.cmd ? (
+        {!sample ? (
           <button
             className="secondary"
             type="button"
             onClick={() => {
-              edit(step.cmd)
+              help(hint + 1)
               input.current.focus()
             }}
           >
-            {step.recall ? 'Fill in example' : 'Restore example'}
+            <Lightbulb />
+            {hint ? 'Show example' : 'Hint'}
           </button>
         ) : (
-          <span className="instruction">
-            Ready to run. Press Enter or use the button.
-          </span>
+          <span className="instruction">Leave out the $ sign.</span>
         )}
         <button className="goButton">
-          <Play weight="fill" />
-          Run command
+          <Play weight="fill" /> Run command
         </button>
       </div>
     </form>
@@ -449,7 +435,8 @@ function resultTitle(cmd) {
   return 'What changed?'
 }
 function Lesson({ lesson }) {
-  const [p, show] = useState(() => restore(lesson)),
+  const [start] = useState(() => startingPoint(lesson)),
+    [p, show] = useState(() => restore(lesson, start)),
     [menu, open] = useState(false),
     [restartCount, resetInputs] = useState(0),
     [error, warn] = useState(''),
@@ -461,7 +448,7 @@ function Lesson({ lesson }) {
     step = lesson.steps[p.i],
     done = p.answers.length > p.i,
     last = p.i === lesson.steps.length - 1
-  const session = journey(lesson, p.answers),
+  const session = journey(lesson, p.answers, start),
     next = lessons[n + 1]
   const ordinal = lesson.mission
     ? 'Exercise ' + lesson.mission + ' of ' + (lessons.length - 5)
@@ -483,7 +470,14 @@ function Lesson({ lesson }) {
         } catch {}
     }
     document.title = lesson.title + ' · Git Trails'
-    if (mounted.current) title.current?.focus({ preventScroll: true })
+    if (mounted.current) {
+      const primary = done
+        ? document.querySelector('.sheet .goButton')
+        : document.getElementById('singleCommand')
+      const target =
+        primary && (done || innerWidth > 760) ? primary : title.current
+      target?.focus({ preventScroll: true })
+    }
     mounted.current = true
     window.scrollTo(0, 0)
   }, [p])
@@ -520,18 +514,19 @@ function Lesson({ lesson }) {
     else if (p.i) move(p.i - 1, p.i - 1)
     else if (n) location.hash = '#' + lessons[n - 1].id
   }
+  const active = session.r.initialized
   const heading = done
     ? step.choices
       ? 'That’s right.'
       : step.cmd
         ? resultTitle(step.cmd)
-        : step.button.includes('Run')
-          ? 'Your result'
-          : step.button.startsWith('See how')
-            ? 'Meet the terminal'
-            : step.view === 'remote'
-              ? 'Your connection is ready'
-              : 'The file has changed'
+        : step.editor
+          ? step.button === 'Save & run'
+            ? 'Saved and tested'
+            : 'File saved'
+          : step.button.includes('Run')
+            ? 'Your result'
+            : 'Meet the terminal'
     : step.title
   return (
     <div className="school">
@@ -547,7 +542,7 @@ function Lesson({ lesson }) {
           </button>
         </div>
       </header>
-      <main className="lessonPage">
+      <main className={active ? 'lessonPage inRepo' : 'lessonPage'}>
         <div className="courseTrack">
           <span>{ordinal}</span>
           <strong>{lesson.title}</strong>
@@ -569,98 +564,119 @@ function Lesson({ lesson }) {
             />
           ))}
         </div>
-        <section className="sheet" key={`${restartCount}-${p.i}-${done}`}>
-          <div className="introText">
-            <div>
-              {!done && lesson.story && p.i === 0 && (
-                <p className="scenario">{lesson.story}</p>
-              )}
-              {done && (
-                <div className="doneLabel">
-                  <CheckCircle weight="fill" />
-                  {last
-                    ? lesson.mission
-                      ? 'Exercise complete'
-                      : 'Lesson complete'
-                    : 'Step complete'}
-                </div>
-              )}
-              <h1 tabIndex="-1" ref={title}>
-                {heading}
-              </h1>
-              {!done && (
-                <p>
-                  {p.recall
-                    ? 'Try the command from memory. Use Hint if you need a reminder.'
-                    : step.body}
-                </p>
-              )}
-            </div>
-            {!done && n === 0 && p.i === 0 && <Booth />}
-          </div>
-          {done && session.line && (
-            <code className="ran">$ {session.line}</code>
-          )}
-          <Evidence {...{ step, lesson, session, done }} />
-          {done ? (
-            <>
-              <p className="result" role="status">
-                {step.why}
-              </p>
-              <div className="actionRow">
-                {last && lesson.mission && !p.recall && (
-                  <button
-                    className="secondary"
-                    onClick={() => show({ ...initial(), recall: true })}
-                  >
-                    <ArrowClockwise />
-                    Try from memory
-                  </button>
+        <div className="lessonGrid">
+          <section className="sheet" key={`${restartCount}-${p.i}-${done}`}>
+            <div className="introText">
+              <div>
+                {!done && lesson.story && p.i === 0 && (
+                  <p className="scenario">{lesson.story}</p>
                 )}
-                <button className="goButton" onClick={advance}>
-                  {last
-                    ? next
-                      ? 'Next · ' + next.title
-                      : 'Explore the sandbox'
-                    : 'Continue'}
-                  <ArrowRight weight="bold" />
+                {done && (
+                  <div className="doneLabel">
+                    <CheckCircle weight="fill" />
+                    {last
+                      ? lesson.mission
+                        ? 'Exercise complete'
+                        : 'Lesson complete'
+                      : 'Step complete'}
+                  </div>
+                )}
+                <h1 tabIndex="-1" ref={title}>
+                  {heading}
+                </h1>
+                {!done && (
+                  <p>
+                    {p.recall && step.cmd
+                      ? 'Try the command from memory. Use Hint if you need a reminder.'
+                      : step.body}
+                  </p>
+                )}
+              </div>
+              {!done && n === 0 && p.i === 0 && <Booth />}
+            </div>
+            {done && session.line && (
+              <code className="ran">$ {session.line}</code>
+            )}
+            <Evidence {...{ step, lesson, session, done }} />
+            {done ? (
+              <>
+                <p className="result" role="status">
+                  {step.why}
+                </p>
+                <div className="actionRow">
+                  {last && lesson.mission && !p.recall && (
+                    <button
+                      className="secondary"
+                      onClick={() => show({ ...initial(), recall: true })}
+                    >
+                      <ArrowClockwise />
+                      Try from memory
+                    </button>
+                  )}
+                  <button className="goButton" onClick={advance}>
+                    {last
+                      ? next
+                        ? 'Next · ' + next.title
+                        : 'Explore the sandbox'
+                      : 'Continue'}
+                    <ArrowRight weight="bold" />
+                  </button>
+                </div>
+              </>
+            ) : step.choices ? (
+              <div className="choices">
+                {step.choices.map((opt, i) => (
+                  <button
+                    key={i}
+                    className={wrong === i ? 'wrong' : ''}
+                    onClick={() => submit(i)}
+                  >
+                    {opt}
+                    <CaretRight />
+                  </button>
+                ))}
+                {error && (
+                  <p className="correction" role="alert">
+                    {error}
+                  </p>
+                )}
+              </div>
+            ) : step.editor ? (
+              <Editor
+                clear={() => warn('')}
+                r={session.r}
+                step={step}
+                answer={submit}
+                error={error}
+              />
+            ) : step.cmd ? (
+              <Command
+                step={p.recall ? { ...step, recall: step.body } : step}
+                r={session.r}
+                clear={() => warn('')}
+                answer={submit}
+                error={error}
+              />
+            ) : (
+              <div className="actionRow">
+                <button className="goButton" onClick={() => submit('')}>
+                  {step.button.includes('Run') && <Play weight="fill" />}
+                  {step.button}
+                  {!step.button.includes('Run') && <ArrowRight />}
                 </button>
               </div>
-            </>
-          ) : step.choices ? (
-            <div className="choices">
-              {step.choices.map((opt, i) => (
-                <button
-                  key={i}
-                  className={wrong === i ? 'wrong' : ''}
-                  onClick={() => submit(i)}
-                >
-                  {opt}
-                  <CaretRight />
-                </button>
-              ))}
-              {error && (
-                <p className="correction" role="alert">
-                  {error}
-                </p>
-              )}
-            </div>
-          ) : step.cmd ? (
-            <Command
-              step={p.recall ? { ...step, recall: step.body } : step}
-              answer={submit}
-              error={error}
+            )}
+          </section>
+          {active && (
+            <Workspace
+              key={p.i + '-' + done}
+              session={session}
+              step={step}
+              lesson={lesson}
+              done={done}
             />
-          ) : (
-            <div className="actionRow">
-              <button className="goButton" onClick={() => submit('')}>
-                {step.button.includes('Run') && <Play weight="fill" />}
-                {step.button}
-                {!step.button.includes('Run') && <ArrowRight />}
-              </button>
-            </div>
           )}
-        </section>
+        </div>
         <div className="courseFoot">
           {p.i > 0 || n > 0 || done ? (
             <button onClick={back}>

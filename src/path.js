@@ -1,6 +1,6 @@
 import { intro } from './firstSteps.js'
 import { missions, worlds } from './trails.js'
-import { execute } from './git.js'
+import { execute, write } from './git.js'
 
 // Introduce one idea at the moment the learner has a use for it.
 const explain = {
@@ -154,17 +154,17 @@ export function explainStep(cmd) {
   throw Error('Missing teaching note for ' + cmd)
 }
 const orientation = {
-  1: 'This project contains a trail map. Its saved route ends at Lake. You added Peak to the file. Save that working change in Git.',
+  1: 'Try the same steps with a text file. The last saved route ends at Lake. Extend it to Peak and record the change.',
   2: 'You have a new empty folder. Start a history here and use a plain text file as a field journal.',
   3: 'You accidentally selected two files. You want to share the route but keep your snack list private.',
-  4: 'You selected a route to Peak, then edited it to say River. Predict which version will be saved.',
+  4: 'Choose a route to Peak for your team. Try a different ending, River, before you commit.',
   6: 'You want to test a new route without affecting the original. Git calls the original line of work main. Name the experiment ridge.',
   7: 'You are on ridge, a branch for your experiment. Change the map here, then go back to main and compare.',
   8: 'The map was updated before two branches split. Find the last version shared by both branches.',
   9: 'You want to explore a previous version without changing main. You’ll visit it before starting a new branch there.',
   10: 'The team needs a permanent name for today’s gear list, even after you change the file.',
   11: 'Only ridge has new work. Can main catch up without making another commit?',
-  12: 'Two people worked independently. Main added gear and scout added a lookout. Combine their work.',
+  12: 'You added gear on main. A teammate added a lookout on scout. Combine both changes on main.',
   13: 'Two people changed the same line in map.txt. Main says West. Scout says East. You need both routes.',
   14: 'The merge is paused because two edits disagree. Get back to your original map while you check with your teammate.',
   15: 'Your private branch started before main changed. Rebuild your work as if you had started from the latest main.',
@@ -175,25 +175,184 @@ const orientation = {
   27: 'The map change disappeared from main after a reset. Use the local record of past positions to find it.',
   35: 'One change closed a path. You know route A worked and route E failed. Find the first failure by checking the middle of the range.',
 }
-export const lessons = [
-  ...intro,
-  ...missions.map((m, i) => ({
-    id: String(i + 1),
+function editText(title, editor, expected, body, why) {
+  return {
+    title,
+    editor,
+    expected,
+    body,
+    why,
+    button: 'Save file',
+    action(r, text) {
+      const value = text.trimEnd().replace(/ *-> */g, ' → ')
+      if (value !== expected)
+        return {
+          error:
+            'Check ' +
+            editor +
+            '. The goal for this step is “' +
+            expected +
+            '”.' +
+            (expected.includes('→') ? ' Type -> for an arrow.' : ''),
+        }
+      return write(r, editor, value)
+    },
+  }
+}
+const mapEdit = editText(
+  'Extend the route',
+  'map.txt',
+  'Camp → Lake → Peak',
+  'At the end of the line, type -> Peak. The editor turns -> into an arrow when you save.',
+  'You changed the file on disk. The staging area still holds the route to Lake.',
+)
+const edits = {
+  2: editText(
+    'Create a field log',
+    'log.txt',
+    'Day 1',
+    'Type Day 1 in this new file, then save it.',
+    'Git sees the new file. It is untracked until you select it with git add.',
+  ),
+  5: editText(
+    'Ignore new log files',
+    '.gitignore',
+    '*.log',
+    'Type *.log in this new file. The star matches any filename ending in .log.',
+    'The ignore rule keeps hike.log out of git status. The file is still on disk.',
+  ),
+  7: mapEdit,
+  10: editText(
+    'Add rope to the list',
+    'gear.txt',
+    'Boots\nRope',
+    'Leave Boots on the first line. Type Rope on a new line.',
+    'The file changed. Tag v1 still names the original version.',
+  ),
+  13: editText(
+    'Resolve the disagreement',
+    'map.txt',
+    'East + West',
+    'The lines between the markers are the two competing routes. Replace everything, including the markers, with East + West.',
+    'You fixed the text. Use git add next to tell Git the conflict is resolved.',
+  ),
+  28: editText(
+    'Keep gear local',
+    '.gitignore',
+    'gear.txt',
+    'Type gear.txt in this new file so it stays out of future selections.',
+    'Your personal list is now ignored. Record the rule so others can use it too.',
+  ),
+}
+function exercise(m, mission) {
+  const l = {
+    id: String(mission),
+    mission,
     title: m.title,
-    setup: m.setup,
-    mission: i + 1,
-    story: orientation[i + 1] || m.story,
-    steps: m.steps.map((s) => ({
-      ...s,
-      title: s.text,
-      body: explainStep(s.cmd),
-    })),
-  })),
-]
+    story: orientation[mission] || m.story,
+    // Give the command line and the graph the same set of branches.
+    setup: () => {
+      const r = m.setup()
+      if (![8, 12, 13, 14, 15, 16, 23, 26, 33].includes(mission))
+        delete r.branches.scout
+      return r
+    },
+    steps: m.steps.map((s) =>
+      s.cmd.startsWith('echo ')
+        ? edits[mission]
+        : { ...s, title: s.text, body: explainStep(s.cmd) },
+    ),
+  }
+  if (mission === 1 || mission === 4) {
+    l.setup = () => {
+      const r = missions[0].setup()
+      r.work = { ...r.index }
+      return r
+    }
+    if (mission === 1) l.steps.unshift(mapEdit)
+    else
+      l.steps.unshift(
+        mapEdit,
+        {
+          ...missions[0].steps[1],
+          title: 'Stage map.txt',
+          body: explainStep('git add map.txt'),
+          recall: 'Choose map.txt for your next version.',
+        },
+        editText(
+          'Try the other route',
+          'map.txt',
+          'Camp → River',
+          'Replace Lake → Peak with River and save. Do not stage this edit.',
+          'Only the file on disk changed. Compare all three copies.',
+        ),
+        {
+          title: 'What would a commit record?',
+          body: 'You selected the route once and then made a second edit. Where will the saved route end?',
+          choices: ['Lake', 'Peak', 'River'],
+          answer: 1,
+          why: 'The snapshot you selected ends at Peak. Let’s verify both changes.',
+          oops: 'Look at the staged copy. Which destination was in the file when you ran git add?',
+        },
+      )
+  }
+  if (mission === 6) {
+    l.steps[0].test = (r) =>
+      r.branch === 'main' && r.branches.ridge === r.branches.main
+    l.steps[0].why =
+      'Look at the newest dot. Both names point to it. No file changed and no new version was recorded.'
+    l.steps.splice(1, 0, {
+      title: 'Did you move?',
+      body: 'A branch is a name attached to a commit. HEAD points to the branch you are using. Which branch are you on now?',
+      choices: ['main', 'ridge'],
+      answer: 0,
+      why: 'You added a second name. The fox and HEAD stayed on main. Switch to move them.',
+      oops: 'Creating a branch just adds a name. Look for the current branch next to the fox.',
+    })
+  }
+  if (mission === 12) {
+    l.steps[0].why =
+      'The merge commit connects both lines of work. Follow the two arrows back to Pack gear and Find lookout. Switch between Before and After to see the join.'
+    l.steps.unshift({
+      title: 'How many parents will the merge have?',
+      body: 'Follow the lines back from main and scout. Both added work since the fork. A parent is a version that a new commit builds on.',
+      choices: ['One parent', 'Two parents'],
+      answer: 1,
+      why: 'The merge needs a connection to each line of work. Watch for two arrows from the new commit.',
+      oops: 'Both lines changed. The new commit needs a link back to each of their latest versions.',
+    })
+  }
+  // Fade examples for commands they have used. New syntax stays visible.
+  for (const s of l.steps) {
+    if (!s.cmd) continue
+    if (
+      mission === 30 ||
+      /^(git add |git commit -m |git switch main$|git status$|git init$|git push origin main$)/.test(
+        s.cmd,
+      )
+    ) {
+      s.recall = s.recall || explainStep(s.cmd)
+      if (s.cmd.startsWith('git commit -m ')) {
+        s.body =
+          'Record the staged work with your own short message. Think about what someone reading the history will need to know.'
+        s.recall = 'Use git commit with -m followed by a message in quotes.'
+      }
+    }
+  }
+  return l
+}
+export const lessons = [...intro, ...missions.map((m, i) => exercise(m, i + 1))]
 export const groups = ['Start with Python', ...worlds]
 export const key = 'git-trails:learn:2:'
 export function attempt(step, r, line) {
-  if (step.action) return { ok: true, ...step.action(r) }
+  if (typeof line !== 'string')
+    return { ok: false, error: 'Enter your answer.' }
+  if (step.action) {
+    const result = step.action(r, line)
+    return result.error
+      ? { ok: false, error: result.error }
+      : { ok: true, ...result }
+  }
   const clean = line
     .trim()
     .replace(/^\$\s+/, '')
@@ -203,6 +362,32 @@ export function attempt(step, r, line) {
     return {
       ok: false,
       error: 'Enter a command first. You can ask for a hint.',
+    }
+  const [program, verb] = clean.split(/\s+/)
+  if (program === 'gti' || program === 'gt' || program === 'ti') {
+    return {
+      ok: false,
+      error:
+        'Start with git. Did you mean ' + clean.replace(program, 'git') + '?',
+    }
+  }
+  if (clean === 'git int' || clean === 'git in it' || clean === 'git innit') {
+    return {
+      ok: false,
+      error:
+        'Did you mean git init? Init is short for initialize. It starts the history for this folder.',
+    }
+  }
+  const action = step.cmd.split(' ')[1]
+  if (step.cmd.startsWith('git ') && program === action)
+    return {
+      ok: false,
+      error: 'Start with git to choose the program. Try git ' + clean + '.',
+    }
+  if (program === 'git' && (!verb || verb === action.slice(0, -1)))
+    return {
+      ok: false,
+      error: 'Type git followed by ' + action + ' for this step.',
     }
   const isCommit = step.cmd.startsWith('git commit')
   if (
@@ -216,36 +401,113 @@ export function attempt(step, r, line) {
         'Give your version a message after -m. For a message with spaces, put the whole message in double quotes.',
     }
   }
-  if (step.cmd === 'git status' && clean === 'status')
-    return {
-      ok: false,
-      error:
-        'Start with git to tell the terminal which program to use, then add a space and status.',
-    }
   if (step.cmd === 'git add tickets.py' && clean === 'git add')
     return {
       ok: false,
       error:
         'Which file should Git select? Add a space and the filename tickets.py.',
     }
+  if (
+    /^git add [^.-]\S*$/.test(clean) &&
+    step.cmd.startsWith('git add ') &&
+    step.cmd !== 'git add .' &&
+    clean !== step.cmd &&
+    !(clean.split(/\s+/)[2] in r.work)
+  ) {
+    return {
+      ok: false,
+      error:
+        'Check the filename after git add. The file for this step is ' +
+        step.cmd.slice(8) +
+        '.',
+    }
+  }
+  if (
+    step.cmd === 'git branch ridge' &&
+    /^git (switch -c|checkout -b) ridge$/.test(clean)
+  )
+    return {
+      ok: false,
+      error:
+        'That shortcut creates and switches at once. For this experiment, stay on main and use git branch ridge first.',
+    }
+  if (clean === 'git stats')
+    return {
+      ok: false,
+      error: 'Almost. Type git status to check which files have changed.',
+    }
+  if (
+    step.cmd.startsWith('git commit -m ') &&
+    /^git commit -(?:a|ma)/.test(clean) &&
+    Object.keys(r.index).some((k) => r.work[k] !== r.index[k])
+  )
+    return {
+      ok: false,
+      error:
+        'The -a option would also stage your later edit. Leave it out to record just the version you selected.',
+    }
   const result = execute(r, clean)
+  if (!result.ok && /Unknown command|field guide/i.test(result.out))
+    return {
+      ok: false,
+      error:
+        'Check the spelling. ' +
+        (step.cmd.startsWith('git ')
+          ? 'This step uses git ' + action + '.'
+          : 'This step uses ' + step.cmd + '.') +
+        ' Type help to see the commands for inspecting your project.',
+    }
   if (!result.ok) return { ok: false, error: result.out }
-  if (isCommit && clean.includes('--amend') && !step.cmd.includes('--amend'))
+  if (
+    isCommit &&
+    /^git commit .*--amend(?: |$)/.test(clean.split(/['"]/)[0]) &&
+    !step.cmd.includes('--amend')
+  )
     return {
       ok: false,
       error:
         'Amend replaces an existing version. For this step, add a new version with git commit -m and a message.',
     }
-  if (!step.test(result.r, clean))
+  if (
+    !(step.cmd === 'git status' && /^git status (?:-s|--short)$/.test(clean)) &&
+    !step.test(result.r, clean)
+  )
     return {
       ok: false,
       error:
-        'That command did something different. Your practice files are unchanged. Try this step again.',
+        'That would do something else. Your files are unchanged. ' +
+        step.title +
+        '. Try the example or open Hint.',
     }
   return { ok: true, r: result.r, output: result.out, line: clean }
 }
-export function journey(lesson, commands) {
-  let r = lesson.setup(),
+// Inspect a snapshot without consuming a lesson step or writing to the repository.
+export function inspect(r, input) {
+  const line = input
+    .trim()
+    .replace(/^\$\s+/, '')
+    .replace(/\s+/g, ' ')
+  if (/^(?:git )?help$/.test(line))
+    return 'git status    Check files\ngit diff      Compare file and staged copy\ngit diff --staged    Compare staging and last commit\ngit log --oneline    List commits\nls    List files\ncat filename    Read a file'
+  if (
+    !/^(?:git (?:status|diff|log|show|reflog|blame)\b|git (?:branch|tag|remote -v|stash list)$|ls$|pwd$|cat )/.test(
+      line,
+    )
+  )
+    return null
+  const res = execute(r, line)
+  if (!res.ok) return res.out
+  return (
+    res.out ||
+    (line.startsWith('git status')
+      ? 'No changes.'
+      : line.startsWith('git diff')
+        ? 'No differences.'
+        : 'Nothing to show yet.')
+  )
+}
+export function journey(lesson, commands, start) {
+  let r = start || lesson.setup(),
     before,
     output,
     line

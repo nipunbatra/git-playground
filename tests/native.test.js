@@ -80,6 +80,16 @@ test('native Git and the teaching model agree after each step in an edit, branch
         )
       }
     }
+    const code = (price) =>
+      'tickets = 3\nprice = ' + price + '\nprint(tickets * price)'
+    step('tickets.py', code(50))
+    step('add tickets.py')
+    step('commit -m tickets')
+    step('tickets.py', code(60))
+    step('add tickets.py')
+    step('tickets.py', code(70))
+    step('commit -m raise')
+    step('restore tickets.py')
     step('map.txt', 'Camp')
     step('add .')
     step('commit -m start')

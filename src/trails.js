@@ -21,11 +21,13 @@ export const worlds = [
 ]
 export function prepare(...lines) {
   let r = seed()
+  r.fixtureIds = true
   for (const l of lines) {
     const res = execute(r, l)
     if (!res.ok) throw Error(l + ' ' + res.out)
     r = res.r
   }
+  delete r.fixtureIds
   return r
 }
 const camp = seed(),
@@ -97,7 +99,7 @@ const record = step(
   'Commit the new route',
   save,
   (r) => tree(r)['map.txt'] === route && head(r) !== tip,
-  'A commit saves the indexed snapshot. Your branch pointer advances to it.',
+  'Git recorded the route you selected. Look for your message under the newest dot. The fox marks this version.',
 )
 const back = step(
   'Switch back to main',
@@ -134,7 +136,7 @@ const inspect = step(
   'Check the working tree',
   'git status',
   did('git status'),
-  'M means modified. Your edit is visible in the working tree. The other two copies still end at Lake.',
+  'Modified means Git knows this file and you changed it. Only the copy on disk ends at Peak.',
 )
 function broken() {
   return prepare(

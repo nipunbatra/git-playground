@@ -29,12 +29,49 @@ function prepare(commands) {
 const safe = () => prepare(first)
 const edit = (r, code) => write(r, file, code).r
 const change = (r) => edit(r, source(60))
-const broken = (r) => edit(r, source(50, '+'))
+
 const share = () => execute(change(safe()), add).r
 const second = 'git commit -m "Raise ticket price to 60"'
 const copySaved = (r) => tree(r)[file] === r.work[file] && !!head(r)
 const run = (r) => ({ r, output: String(total(r.work[file])) })
 const use = (cmd) => (r, line) => line.trim().split(/\s+/).join(' ') === cmd
+function editTicket(price, op = '*', showOutput = true) {
+  const expected = source(price, op)
+  return {
+    editor: file,
+    expected,
+    button: showOutput ? 'Save & run' : 'Save file',
+    action(r, text) {
+      // This practice editor understands just the three lines in this example.
+      // Keep the submitted code as data, never execute arbitrary user input.
+      const lines = text.trimEnd().split('\n')
+      if (lines.length !== 3 || !/^tickets *= *3 *$/.test(lines[0]))
+        return {
+          error:
+            'Keep the three lines, starting with tickets = 3. Use Reset edit to bring back the last saved file.',
+        }
+      if (!new RegExp('^price *= *' + price + ' *$').test(lines[1]))
+        return {
+          error:
+            'Set the second line to price = ' +
+            price +
+            '. You are changing the price of one ticket.',
+        }
+      const m = /^print *\( *tickets *([+*]) *price *\)$/.exec(lines[2])
+      if (!m || m[1] !== op)
+        return {
+          error:
+            'On line 3, use ' +
+            op +
+            ' between tickets and price. The line should read ' +
+            expected.split('\n')[2] +
+            '.',
+        }
+      const next = edit(r, expected)
+      return showOutput ? run(next) : { r: next }
+    },
+  }
+}
 const question = (title, body, choices, answer, why, oops) => ({
   title,
   body,
@@ -67,10 +104,9 @@ export const intro = [
       },
       {
         title: 'One small edit',
-        body: 'Suppose you accidentally replace * with + and save the file. The new code takes the place of the working code on disk.',
+        body: 'Try making a mistake. In the editor below, replace * with + on line 3, then save. That replaces the working code in your file.',
         view: 'code',
-        button: 'Replace * with + and save',
-        action: (r) => ({ r: broken(r) }),
+        ...editTicket(50, '+', false),
         why: 'The file now adds 3 and 50. Imagine you close your editor and lose the undo history.',
       },
       {
@@ -105,11 +141,11 @@ export const intro = [
         view: 'code',
         button: 'See how to talk to Git',
         action: (r) => ({ r }),
-        why: 'You can type instructions into a terminal. It’s a text box for commands such as git init. You type after the $ sign. Leave it out of your command. This practice terminal is already in your project folder.',
+        why: 'A terminal lets you type instructions. The $ sign marks where your command starts. On the next screen, type only git init. The terminal is already in your project folder.',
       },
       command(
         'Start a history for this folder',
-        'The first word, git, chooses the program. The second, init, means initialize. We filled in your first command. Run it to set up Git in the folder containing tickets.py.',
+        'The first word, git, chooses the program. The second, init, means initialize. Type the example in the terminal below. Press Enter to set up Git in this folder.',
         'git init',
         (r) => r.initialized,
         'The folder is now a Git repository, often called a repo. That means it has a place for version history. The history is still empty. You do this once per project.',
@@ -120,7 +156,7 @@ export const intro = [
         'The status command asks Git for a report. It won’t change your code. Look for the name tickets.py in the result.',
         'git status',
         use('git status'),
-        'Untracked means Git sees tickets.py but hasn’t been asked to include it in a version yet. The name main is the default name for this line of work.',
+        'Untracked means Git sees tickets.py but hasn’t been asked to include it in a version yet. This game calls your first line of work main.',
       ),
       command(
         'Choose the file to remember',
@@ -140,7 +176,7 @@ export const intro = [
       ),
       question(
         'What did each command do?',
-        'You selected tickets.py and recorded a version. Which command actually made the entry in your history?',
+        'You selected tickets.py and recorded a version. Which command made the entry in your history?',
         ['git add tickets.py', 'git commit -m "Calculate ticket total"'],
         1,
         'Add chooses the contents. Commit records the selected contents in history. Your editor’s Save button only changes the file on disk.',
@@ -157,8 +193,7 @@ export const intro = [
         title: 'Make the same mistake again',
         body: 'Git has a version that works. Change * to +, save the file and run it, just as before.',
         view: 'code',
-        button: 'Save the change and run',
-        action: (r) => run(broken(r)),
+        ...editTicket(50, '+'),
         why: 'The result is ₹53 again. This time you have a record of what worked.',
       },
       command(
@@ -166,7 +201,7 @@ export const intro = [
         'Use diff, short for difference. It compares your current file with the copy you last selected. That copy still matches the version you saved.',
         'git diff',
         use('git diff'),
-        'The line with − shows the earlier multiplication. The line with + shows the new addition. Those marks describe changes and are separate from the Python operators.',
+        'The line marked − shows the earlier multiplication. The line marked + shows the new addition. Those marks describe changes and are separate from the Python operators.',
         { out: 'diff' },
       ),
       command(
@@ -194,10 +229,9 @@ export const intro = [
     steps: [
       {
         title: 'Tickets now cost ₹60',
-        body: 'The organizer has changed the price. Update the program, save it and check the new total. This is a change you want to keep.',
+        body: 'The organizer raised the ticket price. Change 50 to 60 on line 2, save and check the new total. You want to keep this change.',
         view: 'code',
-        button: 'Change the price to ₹60 and run',
-        action: (r) => run(change(r)),
+        ...editTicket(60),
         why: '₹180 is right. Your file has changed. The version in Git still uses ₹50.',
       },
       command(
@@ -223,23 +257,53 @@ export const intro = [
           out: 'select',
         },
       ),
+      {
+        title: 'What if tickets cost ₹70?',
+        body: 'You already selected ₹60 for the next version. Try ₹70 on line 2 just to see the total. Save the file again.',
+        ...editTicket(70),
+        why: 'The file now gives ₹210. Compare the price on disk with the price in the staging area.',
+      },
+      question(
+        'Which price will Git record?',
+        'You selected ₹60 and then saved another edit. If you commit now, which price will your teammate find in that version?',
+        ['₹50', '₹60', '₹70'],
+        1,
+        'Git records the staged copy. It stays at ₹60 until you select another change.',
+        'Check the middle column. Saving a file updates only the copy on disk. The last git add chose the version for the commit.',
+      ),
       command(
         'Record the price change',
         'Save a second version. Give it your own short message describing why the price changed.',
         second,
-        copySaved,
-        'You kept both versions. The newer version uses ₹60, and the first one still uses ₹50.',
+        (r) => tree(r)[file] === source(60) && r.work[file] === source(70),
+        'The new commit has ₹60. Notice the file still says ₹70. That later edit is still on your computer.',
         {
           recall: 'Use git commit, then -m and a message in double quotes.',
           out: 'history',
         },
       ),
       command(
+        'Check the leftover edit',
+        'Compare your file with the selection before throwing away the trial price.',
+        'git diff',
+        use('git diff'),
+        'Only the price changed. The minus line is the selected ₹60 and the plus line is the experimental ₹70.',
+        { out: 'diff', recall: 'Use the command that shows a difference.' },
+      ),
+      command(
+        'Keep the agreed price',
+        'The organizer confirmed ₹60. Discard the unstaged ₹70 experiment. Check the file and the saved version afterwards.',
+        'git restore tickets.py',
+        (r) => copySaved(r) && r.work[file] === source(60),
+        'All three copies now agree. You have both commits and no outstanding changes.',
+        { recall: 'Use restore followed by the filename.' },
+      ),
+      command(
         'Read your history',
         'The log command lists commits, newest first. The --oneline option keeps each entry short. Each short code is an ID that tells Git which commit you mean.',
         'git log --oneline',
         use('git log --oneline'),
-        'Select the older entry to see the ₹50 version. Reading a version leaves your current file alone.',
+        'Select the earlier dot in the history to see the ₹50 version. Reading a version leaves your current file alone.',
         { out: 'history' },
       ),
     ],
@@ -260,15 +324,14 @@ export const intro = [
         'Git works locally. GitHub is a website that can host a shared copy of your Git repository. You choose what to send and who has access.',
         'A commit saves your work locally. You still need to share it with your friend.',
       ),
-      {
-        title: 'Connect to a shared copy',
-        body: 'Imagine you created an empty repository on GitHub. Its address tells Git where to send work. A shared repository like this is called a remote. We’ll connect a pretend one here. Nothing leaves this browser.',
-        button: 'Connect the practice remote',
-        action: (r) => ({ r: execute(r, 'git remote add origin camp').r }),
-        why: 'We named the connection origin. It’s a nickname for the address. The shared repository is still empty until you send something.',
-        view: 'remote',
-        out: 'remote',
-      },
+      command(
+        'Connect to a shared copy',
+        'A remote is a repository you can share. Imagine you created one on GitHub. Give its address the nickname origin with remote add. Here camp stands for the address. Nothing leaves this browser.',
+        'git remote add origin camp',
+        (r) => !!r.origin,
+        'We named the connection origin. It’s a nickname for the address. The shared repository is still empty until you send something.',
+        { out: 'remote' },
+      ),
       command(
         'Send the two versions',
         'Push means send commits. The word origin says where to send them. The word main names the line of work you’re sharing, called a branch. So far you have only needed one branch.',
@@ -282,7 +345,7 @@ export const intro = [
         'Next week you change the price again. You run git add and git commit. Which command would send that new version to your shared repository?',
         ['git push origin main', 'git status', 'git init'],
         0,
-        'You now know how to check, select, record, recover and share a change. The next exercises use a text file instead of Python. The commands work the same way.',
+        'You now know how to check, select, record, recover and share a change. Next you’ll edit a trail map. A route in map.txt works just like a price in tickets.py. Save the edit, select it, then commit it.',
         'Status just reports changes. Init sets up a repository. To send a commit, you need to push it.',
       ),
     ],

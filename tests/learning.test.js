@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { intro, source, total, file } from '../src/firstSteps.js'
-import { lessons, attempt, journey } from '../src/path.js'
+import { lessons, attempt, journey, inspect } from '../src/path.js'
 import { tree, head } from '../src/git.js'
 
 function solutions(l) {
-  return l.steps.map((s) => s.cmd ?? s.answer ?? '')
+  return l.steps.map((s) => s.expected ?? s.cmd ?? s.answer ?? '')
 }
 test('the five starter lessons and the 35 missions can be completed and resumed after any action', () => {
   assert.equal(new Set(lessons.map((l) => l.id)).size, 40)
@@ -28,7 +28,7 @@ test('the five starter lessons and the 35 missions can be completed and resumed 
 })
 test('a changed working file can be recovered from the selected version', () => {
   const l = intro[2]
-  const before = journey(l, [''])
+  const before = journey(l, [source(50, '+')])
   assert.equal(before.output, '53')
   assert.equal(total(tree(before.r)[file]), 150)
   assert.equal(before.r.work[file], source(50, '+'))
@@ -38,7 +38,7 @@ test('a changed working file can be recovered from the selected version', () => 
 })
 test('a wrong command leaves the learner at the same step, with the same files', () => {
   const l = intro[3]
-  const r = journey(l, ['', 'git status']).r
+  const r = journey(l, [source(60), 'git status']).r
   const unchanged = JSON.stringify(r)
   for (const wrong of [
     'git add',
@@ -50,17 +50,26 @@ test('a wrong command leaves the learner at the same step, with the same files',
     assert.equal(JSON.stringify(r), unchanged)
   }
   const selected = attempt(l.steps[2], r, '$ git add tickets.py').r
+  const experimental = attempt(l.steps[3], selected, source(70)).r
+  assert.equal(total(experimental.work[file]), 210)
+  assert.equal(total(experimental.index[file]), 180)
+  assert.equal(total(tree(experimental)[file]), 150)
   assert.equal(
-    attempt(l.steps[3], selected, 'git commit -m price rose').ok,
+    attempt(l.steps[5], experimental, 'git commit -m price rose').ok,
     false,
   )
   const next = attempt(
-    l.steps[3],
-    selected,
+    l.steps[5],
+    experimental,
     'git commit -m “New ticket price”',
   ).r
   assert.equal(next.commits[head(next)].msg, 'New ticket price')
   assert.equal(total(tree(next)[file]), 180)
+  assert.equal(total(next.work[file]), 210)
+  assert.equal(
+    attempt(l.steps[5], experimental, 'git commit -am "oops"').ok,
+    false,
+  )
   assert.equal(
     total(tree(next, next.commits[head(next)].parents[0])[file]),
     150,
@@ -69,7 +78,69 @@ test('a wrong command leaves the learner at the same step, with the same files',
 test('sharing has a distinct connection step before a simulated push', () => {
   const l = intro[4]
   assert.equal(l.setup().origin, null)
-  assert.deepEqual(journey(l, [1, '']).r.origin, {})
+  assert.deepEqual(journey(l, [1, 'git remote add origin camp']).r.origin, {})
   const r = journey(l, solutions(l)).r
   assert.equal(r.origin.main, head(r))
+})
+
+test('editing requires input and keeps rejected text out of the saved project', () => {
+  for (const lesson of lessons) {
+    const answers = solutions(lesson)
+    for (const [i, step] of lesson.steps.entries()) {
+      if (!step.editor) continue
+      const { r } = journey(lesson, answers.slice(0, i)),
+        before = structuredClone(r)
+      for (const invalid of ['', r.work[step.editor] || '', 'print(999)']) {
+        assert.equal(attempt(step, r, invalid).ok, false, step.title)
+        assert.deepEqual(r, before)
+      }
+      assert.equal(
+        attempt(step, r, step.expected).r.work[step.editor],
+        step.expected,
+      )
+    }
+  }
+})
+
+test('look around without changing the task, including while a price is staged', () => {
+  const l = intro[3],
+    { r } = journey(l, solutions(l).slice(0, 4))
+  const before = structuredClone(r)
+  assert.match(inspect(r, 'help'), /git status/)
+  assert.match(inspect(r, 'git status'), /Staged modified.*\nUnstaged modified/)
+  assert.match(inspect(r, 'git diff'), /price = 70/)
+  assert.match(inspect(r, 'git diff --staged'), /price = 60/)
+  assert.match(inspect(r, 'git log --oneline'), /Calculate ticket total/)
+  assert.equal(inspect(r, 'git restore tickets.py'), null)
+  assert.equal(inspect(r, 'git branch new'), null)
+  assert.deepEqual(r, before)
+  assert.equal(attempt(l.steps[1], r, 'git status -s').ok, true)
+})
+
+test('the branch prediction applies to the repository the learner can see', () => {
+  const lesson = lessons.find((l) => l.mission === 6)
+  const r = lesson.setup()
+  assert.equal(inspect(r, 'git branch'), '* main')
+  assert.equal(attempt(lesson.steps[0], r, 'git switch -c ridge').ok, false)
+  const created = journey(lesson, ['git branch ridge']).r
+  assert.equal(created.branch, 'main')
+  assert.equal(created.branches.ridge, head(r))
+  const switched = journey(lesson, solutions(lesson)).r
+  assert.equal(switched.branch, 'ridge')
+  assert.equal(head(switched), head(r))
+})
+
+test('beginner typos get the correct first command and IDs follow the work', () => {
+  const l = intro[1],
+    r = l.setup()
+  for (const typo of ['gti init', 'git int', 'init'])
+    assert.match(attempt(l.steps[1], r, typo).error, /git init/)
+  const answers = solutions(l).slice(0, 5)
+  const saved = journey(l, answers).r
+  assert.equal(head(saved), head(journey(l, answers).r))
+  answers[4] = 'git commit -m "My own message"'
+  assert.notEqual(head(saved), head(journey(l, answers).r))
+  assert.notEqual(head(saved), head(lessons[5].setup()))
+  const broken = journey(intro[2], [source(50, '+')]).r
+  assert.doesNotMatch(inspect(broken, 'git diff'), /price = 50/)
 })

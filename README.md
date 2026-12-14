@@ -9,10 +9,14 @@
 1. **[Why keep old versions?](https://nipunbatra.github.io/git-playground/#start)** Run a three-line ticket calculator. Save a mistake and see what happens.
 2. **[Save a working version](https://nipunbatra.github.io/git-playground/#save)** Learn what a terminal is. Set up Git, check the folder, select a file and record a version.
 3. **[Recover the program](https://nipunbatra.github.io/git-playground/#repair)** Find the changed line, restore it and check the answer.
-4. **[Try it yourself](https://nipunbatra.github.io/git-playground/#practice)** Change the ticket price. Type the commands with optional hints. Inspect both versions.
+4. **[Try it yourself](https://nipunbatra.github.io/git-playground/#practice)** Stage ₹60, try ₹70, then predict which price Git will record. Type the commands with optional hints. Inspect both versions.
 5. **[What is GitHub?](https://nipunbatra.github.io/git-playground/#share)** See the difference between recording a version locally and sharing it online.
 
-The 35 exercises that follow use one action per screen. Open **Lessons** to choose a topic or restart the current lesson. After an exercise, choose **Try from memory** to hide the examples. The full workspace is optional. It has a graph, a file editor, undo and redo, and a terminal with a command reference. The focused lessons and the full workspace have separate practice files.
+The editor accepts changes to the practice files. Type each command into the empty terminal. New commands have a visible example. For familiar commands, **Hint** gives a clue and **Show example** reveals the syntax. You still enter the command yourself.
+
+After Git starts tracking the project, compare **Your file**, **Staging area** and **Last commit**. Select a copy or a dot in the history to see its contents. **Before** and **After** let you compare the effect of an action without undoing it. Type `git status`, `git diff`, `git diff --staged`, `git log --oneline` or `help` in the terminal, or open **Inspect with Git**. An inspection only advances a step that asks for that report.
+
+The 35 exercises that follow each start from a prepared project. Open **Lessons** to choose a topic or restart the current lesson. After an exercise, choose **Try from memory** to hide the examples. The full workspace is optional. It has a graph, a file editor, undo and redo, and a terminal with a command reference. The focused lessons and the full workspace have separate practice files.
 
 ## For instructors
 
@@ -30,7 +34,7 @@ For beginners, run the ticket example first and let students predict the output 
 
 ## What runs here
 
-The ticket demo evaluates the arithmetic of the three fixed Python examples in the browser. It has no general-purpose Python interpreter. A deterministic JavaScript model handles a subset of Git and shell syntax. The Field guide lists commands. There is no shell access, server, login, GitHub write access or network remote. The practice remote named camp lives in memory. Undo and redo are game controls for up to 50 turns in the current session. The local reflog is a separate concept.
+The editor checks the three lines of the ticket calculator and evaluates multiplication or addition in the browser. It accepts the requested edits in each task. It has no general-purpose Python interpreter. A deterministic JavaScript model handles a subset of Git and shell syntax. The Field guide lists commands. There is no shell access, server, login, GitHub write access or network remote. The practice remote named camp lives in memory. Undo and redo are game controls for up to 50 turns in the current session. The local reflog is a separate concept.
 
 - The index and each commit store complete text snapshots. In the full workspace, the bottom row shows the **changes** between adjacent snapshots. Last commit compares against its first parent.
 - IDs are illustrative. Graph layout, messages, diffs, ignore patterns and line attribution are simplified. Conflict detection works at file level. Changing to a different history requires a clean workspace.
@@ -48,6 +52,8 @@ npm run dev
 ```
 
 The test suite plays all solutions and compares a representative sequence against native Git in an isolated temporary directory. The native comparison never operates on this checkout.
+
+For a complete browser playthrough, run `npm run build` then `uv run --with playwright python tests/playthrough.py` with Chrome installed. The test loads the local build in a fresh profile. Pass the published game URL as a final argument to check a deployment. It tries wrong edits, hints, custom commits, replaying changes, and resuming after a reload across desktop and phone widths.
 
 To publish, run `npm run build` and commit the generated `docs/` alongside the source. GitHub Pages serves `main` from `/docs`. The game uses relative asset URLs and hash routes. All fonts, icons and artwork load locally.
 
