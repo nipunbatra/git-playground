@@ -6,6 +6,12 @@ What does Git actually save when you stage a file, edit it again, and commit? Tr
 
 The game has 35 missions in seven worlds. Open Missions to jump to any exercise. Every mission has a runnable hint. Type commands in the terminal or click suggestions. Use the Files tab to edit a practice file, and click commits to inspect their parents and contents. The fox marks HEAD. Each arrow points to a parent.
 
+## New to Git?
+
+1. Begin with [Your first commit](https://nipunbatra.github.io/git-playground/#1). In Guided mode, type the suggested command or tap it to run. Watch the three versions of the map.
+2. Answer the check question. Choose **Try again from memory** to start the same exercise in Practice mode with the commands hidden. You can reveal a hint at any time.
+3. Continue through missions 2–5 before trying branches. If you make a mistake, use Undo to inspect the previous state.
+
 ## For instructors
 
 | Start | Ask students to predict |

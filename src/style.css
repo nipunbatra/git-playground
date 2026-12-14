@@ -1442,3 +1442,144 @@ dialog label {
     transition: none !important;
   }
 }
+.modes {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: #eef2ec;
+  border-radius: 8px;
+}
+.modes button {
+  font-size: 13px;
+  font-weight: 800;
+  color: #617169;
+  padding: 5px 12px;
+  border-radius: 6px;
+}
+.modes button[aria-pressed='true'] {
+  background: white;
+  color: var(--accent);
+  box-shadow: 0 1px 3px #284b381f;
+}
+.checkpoint {
+  font-size: 14px;
+  margin: 8px 0 12px;
+}
+.checkpoint > div {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.checkpoint button,
+.replay {
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  justify-content: center;
+  font-weight: 750;
+  font-size: 14px;
+  padding: 6px 10px;
+}
+.checkpoint .right {
+  background: var(--mint);
+  color: var(--accent);
+}
+.checkpoint .wrong {
+  background: #ffeadf;
+  color: #a64321;
+}
+.replay {
+  width: 100%;
+  margin: 10px 0;
+  padding: 9px;
+}
+.replay:hover,
+.checkpoint button:hover {
+  border-color: var(--accent);
+}
+.success .replay svg,
+.checkpoint svg {
+  font-size: 16px;
+}
+.board.beginner {
+  grid-template-rows: 55px minmax(195px, 1fr) 68px 108px;
+}
+.beginner .browse {
+  max-height: 300px;
+}
+.legend {
+  position: absolute;
+  top: 13px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  pointer-events: none;
+  font-size: 13px;
+  font-weight: 680;
+  color: #586e62;
+}
+.beginner .zoom {
+  bottom: 6px;
+}
+.copies {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--edge);
+  background: #eff5ef;
+}
+.copies button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 5px 21px;
+  min-width: 0;
+}
+.copies button + button {
+  border-left: 1px solid var(--edge);
+}
+.copies button:hover {
+  background: #deeee3;
+}
+.copies span {
+  color: #526759;
+  font-size: 12px;
+  font-weight: 750;
+}
+.copies code {
+  font-size: clamp(11px, 1vw, 14px);
+  text-align: left;
+  font-weight: 700;
+  color: var(--accent);
+  animation: arrive 0.35s ease-out;
+  white-space: nowrap;
+  overflow: hidden;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1050px) {
+  .copies button {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 580px) {
+  .board.beginner {
+    grid-template-rows: 48px 205px 84px auto;
+  }
+  .legend {
+    font-size: 11px;
+    padding: 0 10px;
+  }
+  .copies span {
+    font-size: 10.5px;
+  }
+  .copies code {
+    white-space: normal;
+    max-height: 35px;
+  }
+  .copies button {
+    padding: 3px 6px;
+    justify-content: flex-start;
+    padding-top: 10px;
+  }
+}

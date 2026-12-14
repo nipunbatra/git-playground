@@ -40,6 +40,7 @@ import {
   changes,
   seed,
 } from './git'
+import { Checkpoint, promptFor } from './learning'
 import './style.css'
 const number = (i) => String(i + 1).padStart(2, '0')
 const sandbox = missions.length
@@ -149,12 +150,23 @@ function Header({ n, go, open, won, audio, toggle }) {
     </header>
   )
 }
-function Mission({ n, m, step, open, go, run, reset, won }) {
+function Mission({
+  n,
+  m,
+  step,
+  open,
+  go,
+  run,
+  reset,
+  won,
+  practice,
+  setPractice,
+}) {
   const [hint, show] = useState(false),
     world = Math.floor(n / 5) % worlds.length
   const complete = m && step === m.steps.length,
     next = m?.steps[step]
-  useEffect(() => show(false), [step, n])
+  useEffect(() => show(false), [step, n, practice])
   return (
     <aside className="panel mission">
       <div className="picture">
@@ -210,7 +222,20 @@ function Mission({ n, m, step, open, go, run, reset, won }) {
             <p>{m.story}</p>
             <div className="line" />
             <div className="between">
-              <h3>Objectives</h3>
+              <div className="modes" aria-label="Command help" role="group">
+                <button
+                  aria-pressed={!practice}
+                  onClick={() => setPractice(false)}
+                >
+                  Guided
+                </button>
+                <button
+                  aria-pressed={practice}
+                  onClick={() => setPractice(true)}
+                >
+                  Practice
+                </button>
+              </div>
               <code className="progress">
                 {step}/{m.steps.length}
               </code>
@@ -231,7 +256,7 @@ function Mission({ n, m, step, open, go, run, reset, won }) {
                     </span>
                     {s.text}
                   </div>
-                  {step === i && n < 5 && (
+                  {step === i && !practice && (
                     <button
                       className="suggest"
                       onClick={() => run(s.cmd)}
@@ -250,7 +275,14 @@ function Mission({ n, m, step, open, go, run, reset, won }) {
                   <Trophy weight="duotone" />
                   Mission complete
                 </div>
-                <p>{m.steps.at(-1).why}</p>
+                <Checkpoint key={n} n={n} fallback={m.steps.at(-1).why} />
+                <button
+                  className="replay"
+                  onClick={() => setPractice(true, true)}
+                >
+                  <ArrowClockwise />
+                  Try again from memory
+                </button>
                 <button
                   className="primary"
                   onClick={() => go(n === sandbox - 1 ? sandbox : n + 1)}
@@ -261,21 +293,39 @@ function Mission({ n, m, step, open, go, run, reset, won }) {
               </div>
             ) : (
               <div className="hintArea">
+                {step === 0 && !hint && (
+                  <p className="insight">
+                    {practice
+                      ? 'Type commands from memory. Show a hint if you get stuck.'
+                      : promptFor(n, step, next.cmd, glossary)}
+                  </p>
+                )}
                 {step > 0 && !hint && (
                   <p className="insight">{m.steps[step - 1].why}</p>
                 )}
                 {hint && (
                   <div className="advice">
-                    <p>{next.why}</p>
-                    <button className="suggest" onClick={() => run(next.cmd)}>
-                      <code>{next.cmd}</code>
-                      <Play weight="fill" />
-                    </button>
+                    <p>
+                      {!practice && step === 0
+                        ? next.why
+                        : promptFor(n, step, next.cmd, glossary)}
+                    </p>
+                    {practice && (
+                      <button className="suggest" onClick={() => run(next.cmd)}>
+                        <code>{next.cmd}</code>
+                        <Play weight="fill" />
+                      </button>
+                    )}
                   </div>
                 )}
                 <button className="hint" onClick={() => show(!hint)}>
                   <Lightbulb weight="duotone" />
-                  {hint ? 'Hide hint' : 'Show hint'} <kbd>?</kbd>
+                  {hint
+                    ? 'Hide help'
+                    : practice
+                      ? 'Show hint'
+                      : 'Why this command?'}{' '}
+                  <kbd>?</kbd>
                 </button>
               </div>
             )}
@@ -285,7 +335,7 @@ function Mission({ n, m, step, open, go, run, reset, won }) {
     </aside>
   )
 }
-function TerminalView({ state, run, open, input, expanded, expand }) {
+function TerminalView({ state, run, open, input, expanded, expand, n }) {
   const [line, type] = useState(''),
     [cursor, set] = useState(null)
   const { r, commands, lines } = state,
@@ -362,12 +412,26 @@ function TerminalView({ state, run, open, input, expanded, expand }) {
       <div className="history" ref={log} role="log" aria-live="polite">
         {!lines.length && (
           <div className="welcome">
-            Type a command below. Try{' '}
-            <button onClick={() => run(r.initialized ? 'git status' : 'ls')}>
-              {r.initialized ? 'git status' : 'ls'}
-            </button>{' '}
-            or <button onClick={() => open({ type: 'guide' })}>help</button> to
-            get started.
+            {missions[n] ? (
+              state.practice ? (
+                'Practice from memory. Use ↑ to recall a command or type help for the field guide.'
+              ) : (
+                <>
+                  Type your command after <b>$</b> and press Enter, or tap the
+                  green example.
+                </>
+              )
+            ) : (
+              <>
+                Try{' '}
+                <button
+                  onClick={() => run(r.initialized ? 'git status' : 'ls')}
+                >
+                  {r.initialized ? 'git status' : 'ls'}
+                </button>{' '}
+                or type help to browse commands.
+              </>
+            )}
           </div>
         )}
         {lines.map(({ line, out, ok }, i) => (
@@ -399,7 +463,11 @@ function TerminalView({ state, run, open, input, expanded, expand }) {
           ref={input}
           onKeyDown={key}
           aria-label="Git command"
-          placeholder="Type a command…"
+          placeholder={
+            !state.practice && n === 0 && state.step === 0
+              ? 'Type git status…'
+              : 'Type a command…'
+          }
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"
@@ -581,8 +649,9 @@ function Dialog({ data, close, go, won, n, r, save, reset }) {
           {type === 'map' && (
             <>
               <p>
-                {won.length} of {sandbox} complete · Choose any mission. Your
-                progress stays in this browser.
+                {won.length} of {sandbox} complete · New to Git? Play missions
+                1–5 in order, then try them again in Practice. You can jump to
+                any mission.
               </p>
               <progress max={sandbox} value={won.length} />
               {worlds.map((w, i) => (
@@ -621,9 +690,10 @@ function Dialog({ data, close, go, won, n, r, save, reset }) {
             <div className="about">
               <h3>One goal at a time</h3>
               <p>
-                Type in the terminal or tap a suggested command. Every mission
-                has a hint with a runnable example. Earn 100 XP once per
-                mission, even if you use hints.
+                Use Guided to see examples or Practice to work from memory. Type
+                in the terminal or tap a suggested command. Every mission has a
+                hint with a runnable example. Earn 100 XP once per mission, even
+                if you use hints.
               </p>
               <h3>Read the board</h3>
               <p>
@@ -808,8 +878,13 @@ function App() {
     ahead([])
     setState(next)
   }
+  function setPractice(practice, replay = false) {
+    const session = replay ? start(n) : state
+    if (replay) replace({ ...session, practice })
+    else setState({ ...session, practice })
+  }
   function reset(repo) {
-    replace(start(n, repo))
+    replace({ ...start(n, repo), practice: state.practice })
     open(null)
   }
   function run(line, result) {
@@ -821,10 +896,22 @@ function App() {
       replace({ ...state, lines: [] })
       return
     }
-    const { ok, r, out } = result || execute(state.r, line)
+    const { ok, r, out } =
+      result ||
+      execute(
+        state.r,
+        line
+          .replace(/^\$\s+/, '')
+          .replace(/[“”]/g, '"')
+          .replace(/[‘’]/g, "'"),
+      )
     let step = state.step
     if (ok && m) {
-      while (step < m.steps.length && m.steps[step].test(r, line)) step++
+      while (
+        step < m.steps.length &&
+        m.steps[step].test(r, line.replace(/^\$\s+/, ''))
+      )
+        step++
       if (step > state.step) {
         if (audio) sound(step === m.steps.length)
         if (step === m.steps.length && !won.includes(n)) {
@@ -834,7 +921,13 @@ function App() {
       }
     }
     const response =
-      out ||
+      (!ok && m && step < m.steps.length
+        ? out +
+          '\n' +
+          (state.practice
+            ? 'Use Show hint for an example.'
+            : 'Try ' + m.steps[step].cmd)
+        : out) ||
       (!ok
         ? 'Try again.'
         : line.startsWith('git add')
@@ -851,6 +944,7 @@ function App() {
                     ? 'Tag created.'
                     : 'Done.')
     replace({
+      practice: state.practice,
       r,
       step,
       lines: [...state.lines.slice(-49), { line, out: response, ok }],
@@ -886,10 +980,17 @@ function App() {
         </div>
       )}
       <main>
-        <Mission {...{ n, m, open, go, run, reset, won }} step={state.step} />
+        <Mission
+          {...{ n, m, open, go, run, reset, won, setPractice }}
+          practice={!!state.practice}
+          step={state.step}
+        />
         <div className="play">
           <Board
             key={n}
+            focusFile={
+              n === 0 || n === 3 ? 'map.txt' : n === 1 ? 'log.txt' : null
+            }
             r={state.r}
             open={open}
             undo={past.length ? undo : null}
@@ -902,10 +1003,12 @@ function App() {
                 {m.steps[state.step] ? (
                   <>
                     <span>{m.steps[state.step].text}</span>
-                    <button onClick={() => run(m.steps[state.step].cmd)}>
-                      <Play />
-                      Try it
-                    </button>
+                    {!state.practice && (
+                      <button onClick={() => run(m.steps[state.step].cmd)}>
+                        <Play />
+                        Try it
+                      </button>
+                    )}
                   </>
                 ) : (
                   <button onClick={() => go(n + 1)}>
@@ -916,7 +1019,9 @@ function App() {
                 )}
               </div>
             )}
-            <TerminalView {...{ state, run, open, input, expanded, expand }} />
+            <TerminalView
+              {...{ state, run, open, input, expanded, expand, n }}
+            />
           </div>
         </div>
       </main>

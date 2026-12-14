@@ -36,6 +36,24 @@ const old = 'Camp → Lake',
 const edit = 'echo "' + route + '" > map.txt'
 const add = 'git add map.txt',
   save = 'git commit -m "Extend the route"'
+function basics(...lines) {
+  // Start at the lake edit, before the gear change and the branch exercises.
+  let r = seed()
+  const lake = r.commits[tip].parents[0]
+  delete r.branches.scout
+  r.branches.main = lake
+  delete r.commits[fork]
+  delete r.commits[tip]
+  r.log = r.log.filter((e) => e.id !== fork && e.id !== tip)
+  r.work = { ...tree(r) }
+  r.index = { ...r.work }
+  for (const cmd of lines) {
+    const res = execute(r, cmd)
+    if (!res.ok) throw Error(res.out)
+    r = res.r
+  }
+  return r
+}
 const changed = () => prepare(edit)
 const update = () => prepare(edit, add, save)
 const conflict = () =>
@@ -73,7 +91,7 @@ const stage = step(
   'Stage map.txt',
   add,
   (r) => r.index['map.txt'] === route && staged(r).includes('map.txt'),
-  'The index holds a copy of your map. Later edits stay out until you stage them again.',
+  'The staging area now holds a copy of your map. Later edits stay out until you stage them again.',
 )
 const record = step(
   'Commit the new route',
@@ -116,7 +134,7 @@ const inspect = step(
   'Check the working tree',
   'git status',
   did('git status'),
-  'Status compares the working tree with the index, then the index with HEAD.',
+  'M means modified. Your edit is visible in the working tree. The other two copies still end at Lake.',
 )
 function broken() {
   return prepare(
@@ -137,8 +155,8 @@ function broken() {
 export const missions = [
   lesson(
     'Your first commit',
-    'You added the peak to the trail map. Save the new route in Git before heading out.',
-    changed,
+    'You added Peak to map.txt. Save the new route so you can return to it later.',
+    () => basics(edit),
     inspect,
     stage,
     record,
@@ -151,7 +169,7 @@ export const missions = [
       'Initialize a repository',
       'git init',
       (r) => r.initialized,
-      'Git can now track snapshots. The main branch is still unborn.',
+      'Your project has a Git history now. It is empty until you save the first snapshot.',
     ),
     step(
       'Create a field log',
@@ -169,13 +187,13 @@ export const missions = [
       'Save the first commit',
       'git commit -m "Start log"',
       (r) => 'log.txt' in tree(r),
-      'The root commit has no parent.',
+      'That first dot is the root commit. It has no earlier snapshot to point to.',
     ),
   ),
   lesson(
     'Pack light',
     'Keep snacks.txt on your machine. Only the new route belongs in the commit.',
-    () => prepare(edit, 'echo "Mango" > snacks.txt', 'git add .'),
+    () => basics(edit, 'echo "Mango" > snacks.txt', 'git add .'),
     step(
       'Unstage snacks.txt',
       'git restore --staged snacks.txt',
@@ -190,7 +208,7 @@ export const missions = [
   lesson(
     'Two versions, one file',
     'You staged the peak route, then edited the same file again. Which version will Git save?',
-    () => prepare(edit, add, 'echo "Camp → River" > map.txt'),
+    () => basics(edit, add, 'echo "Camp → River" > map.txt'),
     step(
       'Inspect unstaged edits',
       'git diff',
@@ -214,7 +232,7 @@ export const missions = [
   lesson(
     'Leave no trace',
     'Ignore all new .log files. Keep the local log, and commit only the ignore rule.',
-    () => prepare('echo "gps" > hike.log'),
+    () => basics('echo "gps" > hike.log'),
     step(
       'Write a wildcard rule',
       'echo "*.log" > .gitignore',

@@ -76,7 +76,7 @@ export function layout(r) {
   }
 }
 const colors = ['#167867', '#cb752b', '#497bba', '#b4586c', '#707c37']
-function Graph({ r, open }) {
+function Graph({ r, open, focusFile }) {
   const { nodes, rows, cols } = layout(r),
     [scale, zoom] = useState(1)
   const tip = head(r)
@@ -229,6 +229,11 @@ function Graph({ r, open }) {
           })}
         </div>
       </div>
+      {focusFile && active && (
+        <div className="legend">
+          Each dot is a saved snapshot. The fox marks your current one.
+        </div>
+      )}
       <div className="zoom">
         <IconBtn
           label="Zoom out"
@@ -298,12 +303,12 @@ function Bin({
     </div>
   )
 }
-export default function Board({ r, open, undo, redo, restart }) {
+export default function Board({ r, open, undo, redo, restart, focusFile }) {
   const h = head(r),
     prev = tree(r, r.commits[h]?.parents[0] || null)
   const [tab, view] = useState('graph')
   return (
-    <section className="panel board">
+    <section className={'panel board' + (focusFile ? ' beginner' : '')}>
       <div className="bar flex items-center justify-between">
         <div className="flex items-center gap-2">
           <button
@@ -359,7 +364,7 @@ export default function Board({ r, open, undo, redo, restart }) {
         </div>
       </div>
       {tab === 'graph' ? (
-        <Graph r={r} open={open} />
+        <Graph r={r} open={open} focusFile={focusFile} />
       ) : (
         <div className="browse">
           <div className="browseHead">
@@ -382,6 +387,21 @@ export default function Board({ r, open, undo, redo, restart }) {
                 <NotePencil />
               </button>
             ))}
+        </div>
+      )}
+      {focusFile && (
+        <div className="copies" aria-label={'Versions of ' + focusFile}>
+          {[r.work, r.index, tree(r)].map((snapshot, i) => (
+            <button
+              key={i}
+              onClick={() => open({ type: 'file', k: focusFile })}
+            >
+              <span>{['Your file', 'Next snapshot', 'Saved snapshot'][i]}</span>
+              <code key={snapshot[focusFile]}>
+                {snapshot[focusFile] ?? 'No file yet'}
+              </code>
+            </button>
+          ))}
         </div>
       )}
       <div className="bins">
