@@ -276,15 +276,16 @@ function Bin({
       <div className="list">
         {files.length ? (
           files.map((k) => {
-            const state = r.conflicts.includes(k)
-              ? '!'
-              : after[k] === undefined
-                ? 'D'
-                : before[k] === undefined
-                  ? kind === 'work'
-                    ? '?'
-                    : 'A'
-                  : 'M'
+            const state =
+              kind !== 'last' && r.conflicts.includes(k)
+                ? '!'
+                : after[k] === undefined
+                  ? 'D'
+                  : before[k] === undefined
+                    ? kind === 'work'
+                      ? '?'
+                      : 'A'
+                    : 'M'
             return (
               <button
                 className="file"
@@ -293,7 +294,18 @@ function Bin({
               >
                 <FileText />
                 <span>{k}</span>
-                <b data-code={state}>{state}</b>
+                <b
+                  data-code={state}
+                  title={
+                    kind === 'last'
+                      ? 'Already recorded in the last commit'
+                      : undefined
+                  }
+                >
+                  {kind === 'last'
+                    ? { M: 'Changed', A: 'Added', D: 'Deleted' }[state]
+                    : state}
+                </b>
               </button>
             )
           })

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { intro, source, total, file } from '../src/firstSteps.js'
-import { lessons, attempt, journey, inspect } from '../src/path.js'
+import { lessons, attempt, journey, inspect, stepsFor } from '../src/path.js'
 import { tree, head } from '../src/git.js'
 
 function solutions(l) {
@@ -121,7 +121,17 @@ test('the branch prediction applies to the repository the learner can see', () =
   const lesson = lessons.find((l) => l.mission === 6)
   const r = lesson.setup()
   assert.equal(inspect(r, 'git branch'), '* main')
-  assert.equal(attempt(lesson.steps[0], r, 'git switch -c ridge').ok, false)
+  for (const cmd of [
+    'git switch -c ridge',
+    'git checkout -b ridge',
+    '$ git switch -c ridge',
+  ]) {
+    const path = stepsFor(lesson, [cmd])
+    assert.equal(path.length, 2)
+    assert.equal(path[1].choices[path[1].answer], 'ridge')
+    assert.equal(journey(lesson, [cmd, path[1].answer]).r.branch, 'ridge')
+    assert.throws(() => journey(lesson, [cmd, 0]))
+  }
   const created = journey(lesson, ['git branch ridge']).r
   assert.equal(created.branch, 'main')
   assert.equal(created.branches.ridge, head(r))
@@ -143,4 +153,12 @@ test('beginner typos get the correct first command and IDs follow the work', () 
   assert.notEqual(head(saved), head(lessons[5].setup()))
   const broken = journey(intro[2], [source(50, '+')]).r
   assert.doesNotMatch(inspect(broken, 'git diff'), /price = 50/)
+})
+
+test('show lists the two actual parents of the new merge', () => {
+  const l = lessons.find((l) => l.mission === 12)
+  const { r, output } = journey(l, solutions(l))
+  const parents = r.commits[head(r)].parents
+  assert.equal(parents.length, 2)
+  assert.ok(output.includes('Merge: ' + parents.join(' ')))
 })

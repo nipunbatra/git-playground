@@ -643,9 +643,13 @@ function run(r, line) {
     }
     case 'show': {
       const c = r.commits[resolve(r, x)]
-      return (
-        c.id + ' ' + c.msg + '\n' + diff(tree(r, c.parents[0] || null), c.tree)
-      )
+      return [
+        c.id + ' ' + c.msg,
+        ...(c.parents.length > 1
+          ? ['Merge: ' + c.parents.join(' '), 'Changes from first parent:']
+          : []),
+        diff(tree(r, c.parents[0] || null), c.tree),
+      ].join('\n')
     }
     case 'restore': {
       check(x, 'Which file?')

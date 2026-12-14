@@ -4,7 +4,7 @@ import { CheckCircle } from '@phosphor-icons/react'
 // Explanations for the very first encounters. Later missions use the guide.
 const intros = [
   [
-    'Git keeps a history of your files. Type git status below or tap the green command to see which file changed.',
+    'Git keeps a history of your files. Type git status in the terminal to see which file changed.',
     'Stage means choose what goes into the next snapshot. Watch the middle copy of map.txt when you run git add.',
     'A commit saves a snapshot. The words after -m describe the change. Watch for a new dot by the fox.',
   ],
@@ -43,7 +43,7 @@ export function promptFor(n, i, cmd, glossary) {
     intros[n]?.[i] ||
     glossary[words[1]] ||
     shell[words[0]] ||
-    'Type the command or select the suggested example.'
+    'Type the command in the terminal.'
   )
 }
 const checks = {

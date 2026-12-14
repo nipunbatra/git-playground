@@ -8,7 +8,7 @@ import {
   ArrowElbowDownLeft,
   Check,
   Lightbulb,
-  Play,
+  ArrowLeft,
   Terminal,
   Trash,
   GitBranch,
@@ -114,6 +114,15 @@ function Header({ n, go, open, won, audio, toggle }) {
         </button>
         <nav>
           <button
+            className="toLessons"
+            onClick={() => {
+              location.hash = n === sandbox ? 'start' : String(n + 1)
+            }}
+          >
+            <ArrowLeft />
+            Lessons
+          </button>
+          <button
             className={n !== sandbox ? 'active' : ''}
             onClick={() => open({ type: 'map' })}
           >
@@ -157,18 +166,7 @@ function Header({ n, go, open, won, audio, toggle }) {
     </header>
   )
 }
-function Mission({
-  n,
-  m,
-  step,
-  open,
-  go,
-  run,
-  reset,
-  won,
-  practice,
-  setPractice,
-}) {
+function Mission({ n, m, step, open, go, reset, won, practice, setPractice }) {
   const [hint, show] = useState(false),
     world = Math.floor(n / 5) % worlds.length
   const complete = m && step === m.steps.length,
@@ -264,14 +262,9 @@ function Mission({
                     {s.text}
                   </div>
                   {step === i && !practice && (
-                    <button
-                      className="suggest"
-                      onClick={() => run(s.cmd)}
-                      title={'Run ' + s.cmd}
-                    >
+                    <div className="suggest">
                       <code>{s.cmd}</code>
-                      <Play weight="fill" />
-                    </button>
+                    </div>
                   )}
                 </li>
               ))}
@@ -318,10 +311,9 @@ function Mission({
                         : promptFor(n, step, next.cmd, glossary)}
                     </p>
                     {practice && (
-                      <button className="suggest" onClick={() => run(next.cmd)}>
+                      <div className="suggest">
                         <code>{next.cmd}</code>
-                        <Play weight="fill" />
-                      </button>
+                      </div>
                     )}
                   </div>
                 )}
@@ -424,19 +416,13 @@ function TerminalView({ state, run, open, input, expanded, expand, n }) {
                 'Practice from memory. Use ↑ to recall a command or type help for the field guide.'
               ) : (
                 <>
-                  Type your command after <b>$</b> and press Enter, or tap the
-                  green example.
+                  Type the example after <b>$</b> and press Enter.
                 </>
               )
             ) : (
               <>
-                Try{' '}
-                <button
-                  onClick={() => run(r.initialized ? 'git status' : 'ls')}
-                >
-                  {r.initialized ? 'git status' : 'ls'}
-                </button>{' '}
-                or type help to browse commands.
+                Try <code>{r.initialized ? 'git status' : 'ls'}</code> or type
+                help to browse commands.
               </>
             )}
           </div>
@@ -701,15 +687,15 @@ function Dialog({ data, close, go, won, n, r, save, reset }) {
               <h3>One goal at a time</h3>
               <p>
                 Use Guided to see examples or Practice to work from memory. Type
-                in the terminal or tap a suggested command. Every mission has a
-                hint with a runnable example. Earn 100 XP once per mission, even
-                if you use hints.
+                the commands in the terminal. Each mission has a hint with an
+                example. Earn 100 XP once per mission, even if you use hints.
               </p>
               <h3>Read the board</h3>
               <p>
                 The fox marks HEAD. Arrows point from a commit to its parents.
                 Click any commit to inspect its snapshot. The three boxes show
-                changes in your files, the index and the latest commit. M means
+                changes in your files, the staging area and the latest commit.
+                The last column shows changes already recorded. M means
                 modified, A added, D deleted, ? untracked and ! conflicted.
               </p>
               <p>
@@ -955,11 +941,17 @@ function App({ route }) {
                   : line.startsWith('git tag ')
                     ? 'Tag created.'
                     : 'Done.')
+    const promptNote = /^\$\s+/.test(line)
+      ? 'The $ sign is a prompt. Next time, type only the command after it.\n'
+      : ''
     replace({
       practice: state.practice,
       r,
       step,
-      lines: [...state.lines.slice(-49), { line, out: response, ok }],
+      lines: [
+        ...state.lines.slice(-49),
+        { line, out: promptNote + response, ok },
+      ],
       commands: result ? state.commands : [...state.commands.slice(-49), line],
     })
     if (!result && innerWidth >= 900)
@@ -993,7 +985,7 @@ function App({ route }) {
       )}
       <main>
         <Mission
-          {...{ n, m, open, go, run, reset, won, setPractice }}
+          {...{ n, m, open, go, reset, won, setPractice }}
           practice={!!state.practice}
           step={state.step}
         />
@@ -1016,9 +1008,9 @@ function App({ route }) {
                   <>
                     <span>{m.steps[state.step].text}</span>
                     {!state.practice && (
-                      <button onClick={() => run(m.steps[state.step].cmd)}>
-                        <Play />
-                        Try it
+                      <button onClick={() => input.current.focus()}>
+                        <Terminal />
+                        Type command
                       </button>
                     )}
                   </>

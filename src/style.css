@@ -340,10 +340,6 @@ h3 {
   margin-left: 31px;
   width: calc(100% - 31px);
 }
-.suggest:hover {
-  background: #d9eddf;
-  box-shadow: 0 2px 0 #b4d3be;
-}
 code {
   overflow-wrap: anywhere;
 }
@@ -1581,5 +1577,36 @@ dialog label {
     padding: 3px 6px;
     justify-content: flex-start;
     padding-top: 10px;
+  }
+}
+
+.bin.last .file b[data-code] {
+  width: auto;
+  padding: 1px 5px;
+  background: #edf1ed;
+  color: #486255;
+}
+@media (max-width: 1030px) {
+  .headerWrap nav button {
+    padding-inline: 7px;
+  }
+  .headerWrap nav {
+    gap: 1px;
+  }
+}
+@media (max-width: 900px) {
+  .headerWrap nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 750px) {
+  .headerWrap nav button {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 360px) {
+  .headerWrap nav button {
+    padding-inline: 3px;
+    font-size: 12px;
   }
 }

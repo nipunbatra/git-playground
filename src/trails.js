@@ -215,16 +215,16 @@ export const missions = [
       'Inspect unstaged edits',
       'git diff',
       (r, l) => did('git diff')(r, l) && !l.includes('--'),
-      'The working copy says River. The index still says Peak.',
+      'The file says River. The staged copy still says Peak.',
     ),
     step(
       'Inspect the staged snapshot',
       'git diff --staged',
       (r, l) => did('git diff')(r, l) && /--(staged|cached)/.test(l),
-      'The staged diff compares the index with the last commit.',
+      'The staged diff compares the staging area with the last commit.',
     ),
     step(
-      'Commit Peak and leave River local',
+      'Commit the version you selected',
       save,
       (r) =>
         tree(r)['map.txt'] === route && r.work['map.txt'] === 'Camp → River',
@@ -372,7 +372,7 @@ export const missions = [
       'git show HEAD',
       (r, l) =>
         did('git show')(r, l) && r.commits[head(r)].parents.length === 2,
-      'The first parent is the old main. The second is the tip of scout.',
+      'Match the two IDs on the Merge line to the dots in the graph. The first was the end of main. The second is the end of scout.',
     ),
   ),
   lesson(

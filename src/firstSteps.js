@@ -160,7 +160,7 @@ export const intro = [
       ),
       command(
         'Choose the file to remember',
-        'Use add followed by the filename. Git copies the current contents of tickets.py into a selection for the next version. This selection is called the staging area.',
+        'Git calls a saved version a commit. Use add followed by the filename to select a copy for the next commit. Git keeps that copy in the staging area, also called the index.',
         add,
         (r) => r.index[file] === source(),
         'You staged tickets.py. The original file is still in your folder. You can select more files before recording the version.',
@@ -168,7 +168,7 @@ export const intro = [
       ),
       command(
         'Record your first version',
-        'A saved version of a project is called a commit. The -m option lets you give it a message. Keep the words inside quotes so Git reads them as one message.',
+        'Commit records the staged copy. Give it a message with -m and put the words in quotes. Git assigns the saved version a short ID so you can find it later.',
         save,
         copySaved,
         'You now have a checkpoint for the entire project. If you edit tickets.py tomorrow, this version will still contain the multiplication.',

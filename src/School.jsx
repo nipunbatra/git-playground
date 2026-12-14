@@ -21,7 +21,15 @@ import Workspace from './Workspace'
 import { IconBtn } from './Board'
 import { head, ancestors } from './git'
 import { file } from './firstSteps'
-import { lessons, groups, journey, attempt, key, inspect } from './path'
+import {
+  lessons,
+  groups,
+  journey,
+  attempt,
+  key,
+  inspect,
+  stepsFor,
+} from './path'
 import './school.css'
 
 const read = (k, otherwise) => {
@@ -67,7 +75,10 @@ function startingPoint(lesson) {
 function restore(lesson, start) {
   const p = read(lesson.id, initial())
   try {
-    if (!lesson.steps[p.i] || ![p.i, p.i + 1].includes(p.answers.length))
+    if (
+      !stepsFor(lesson, p.answers)[p.i] ||
+      ![p.i, p.i + 1].includes(p.answers.length)
+    )
       return initial()
     journey(lesson, p.answers, start)
     return p
@@ -393,7 +404,11 @@ function Command({ step, answer, error, r, clear }) {
             {report}
           </pre>
           <span className="inspectNotice">
-            You checked the project. Your task is still open.
+            {step.cmd === 'git status' && /^\$ (?:\$ )?git diff/.test(report)
+              ? 'Diff shows which lines changed. For a list of changed files, try git status.'
+              : step.cmd === 'git diff' && /^\$ (?:\$ )?git status/.test(report)
+                ? 'Status lists changed files. Use git diff to see the lines inside them.'
+                : 'You checked the project. Your task is still open.'}
           </span>
         </>
       )}
@@ -445,9 +460,10 @@ function Lesson({ lesson }) {
   const title = useRef(null),
     mounted = useRef(false)
   const n = lessons.indexOf(lesson),
-    step = lesson.steps[p.i],
+    steps = stepsFor(lesson, p.answers),
+    step = steps[p.i],
     done = p.answers.length > p.i,
-    last = p.i === lesson.steps.length - 1
+    last = p.i === steps.length - 1
   const session = journey(lesson, p.answers, start),
     next = lessons[n + 1]
   const ordinal = lesson.mission
@@ -484,7 +500,7 @@ function Lesson({ lesson }) {
   function move(i, count) {
     warn('')
     miss(null)
-    show({ i, answers: p.answers.slice(0, count) })
+    show({ ...p, i, answers: p.answers.slice(0, count) })
   }
   function submit(value) {
     if (done) return
@@ -547,11 +563,11 @@ function Lesson({ lesson }) {
           <span>{ordinal}</span>
           <strong>{lesson.title}</strong>
           <small>
-            Step {p.i + 1} of {lesson.steps.length}
+            Step {p.i + 1} of {steps.length}
           </small>
         </div>
         <div className="courseProgress">
-          {lesson.steps.map((s, i) => (
+          {steps.map((s, i) => (
             <div
               key={i}
               className={
@@ -596,6 +612,12 @@ function Lesson({ lesson }) {
             </div>
             {done && session.line && (
               <code className="ran">$ {session.line}</code>
+            )}
+            {done && session.line && /^\s*\$\s+/.test(p.answers[p.i]) && (
+              <p className="promptNote">
+                The terminal supplies the $ prompt. We left it out for you. In a
+                real terminal, type only the command after it.
+              </p>
             )}
             <Evidence {...{ step, lesson, session, done }} />
             {done ? (

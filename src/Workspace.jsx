@@ -163,7 +163,7 @@ function fileLabel(value, python) {
     ? '3 + 50'
     : '3 × ' + value.split('\n')[1].slice(8)
 }
-function Copies({ r, focus, previous, python, first }) {
+function Copies({ r, focus, previous, python, first, count }) {
   const [selected, pick] = useState(null)
   const [slot, expand] = useState(null)
   const maps = [r.work, r.index, tree(r)]
@@ -216,8 +216,11 @@ function Copies({ r, focus, previous, python, first }) {
                 : null}
         </span>
       </div>
-      <div className="repoCopies">
-        {maps.map((m, i) => {
+      <div
+        className="repoCopies"
+        style={{ gridTemplateColumns: 'repeat(' + count + ',minmax(0,1fr))' }}
+      >
+        {maps.slice(0, count).map((m, i) => {
           const value = m[name],
             Icon = icons[i]
           const changed = old && old[i][name] !== value
@@ -257,7 +260,7 @@ function Copies({ r, focus, previous, python, first }) {
           )}
         </div>
       )}
-      {first && (
+      {first && count > 1 && (
         <div className="legendLine">
           Save updates your file. Add selects a copy. Commit records that
           selection.
@@ -289,6 +292,8 @@ export default function Workspace({ lesson, session, step, done }) {
     ? file
     : step.editor ||
       changed[0] ||
+      (lesson.mission === 12 &&
+        (r.work['view.txt'] ? 'view.txt' : 'gear.txt')) ||
       r.conflicts[0] ||
       step.cmd?.match(/[\w-]+\.txt|\.gitignore/)?.[0] ||
       edited[0] ||
@@ -306,6 +311,13 @@ export default function Workspace({ lesson, session, step, done }) {
           .filter(Boolean)
           .join(' + ') || 'Clean'
   const first = lesson.id === 'save' && !head(r)
+  const count = first
+    ? step.cmd?.startsWith('git commit')
+      ? 3
+      : step.cmd?.startsWith('git add')
+        ? 2
+        : 1
+    : 3
   return (
     <aside className="repoView" aria-label="Your practice repository">
       {compare && (
@@ -338,8 +350,11 @@ export default function Workspace({ lesson, session, step, done }) {
         previous={previous}
         python={python}
         first={first}
+        count={count}
       />
-      <History r={r} python={python} mission={lesson.mission} key={head(r)} />
+      {count === 3 && (
+        <History r={r} python={python} mission={lesson.mission} key={head(r)} />
+      )}
       {lesson.mission >= 21 && lesson.mission <= 25 && r.origin && (
         <Team r={r} step={step} />
       )}

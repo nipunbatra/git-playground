@@ -1053,3 +1053,12 @@ main.inRepo {
   width: 26px;
   height: 26px;
 }
+
+.sheet p.promptNote {
+  font-size: 14px;
+  color: #725118;
+  line-height: 1.45;
+  background: #fff4dc;
+  border-radius: 8px;
+  padding: 9px 12px;
+}

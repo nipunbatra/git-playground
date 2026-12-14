@@ -297,8 +297,7 @@ function exercise(m, mission) {
       )
   }
   if (mission === 6) {
-    l.steps[0].test = (r) =>
-      r.branch === 'main' && r.branches.ridge === r.branches.main
+    l.steps[0].test = (r) => r.branches.ridge === r.branches.main
     l.steps[0].why =
       'Look at the newest dot. Both names point to it. No file changed and no new version was recorded.'
     l.steps.splice(1, 0, {
@@ -422,15 +421,6 @@ export function attempt(step, r, line) {
         '.',
     }
   }
-  if (
-    step.cmd === 'git branch ridge' &&
-    /^git (switch -c|checkout -b) ridge$/.test(clean)
-  )
-    return {
-      ok: false,
-      error:
-        'That shortcut creates and switches at once. For this experiment, stay on main and use git branch ridge first.',
-    }
   if (clean === 'git stats')
     return {
       ok: false,
@@ -506,13 +496,41 @@ export function inspect(r, input) {
         : 'Nothing to show yet.')
   )
 }
+// A combined create-and-switch command changes both the prediction and
+// the remaining work. Reconstruct that path on reload and when stepping back.
+export function stepsFor(lesson, answers) {
+  if (
+    lesson.mission !== 6 ||
+    typeof answers[0] !== 'string' ||
+    !/^(?:\$\s+)?git\s+(?:switch\s+-c|checkout\s+-b)\s+ridge(?:\s|$)/.test(
+      answers[0].trim(),
+    )
+  )
+    return lesson.steps
+  const [first, question] = lesson.steps
+  return [
+    {
+      ...first,
+      why: 'You used a shortcut. Git created ridge and switched to it. Both names still point to the same commit.',
+    },
+    {
+      ...question,
+      title: 'Where did the shortcut leave you?',
+      body: 'You combined two actions. Check HEAD in the graph. Which branch would receive your next commit?',
+      answer: 1,
+      why: 'You are already on ridge. There is no need to switch again.',
+      oops: 'Look at the active branch next to HEAD. Your shortcut switched branches too.',
+    },
+  ]
+}
 export function journey(lesson, commands, start) {
+  const steps = stepsFor(lesson, commands)
   let r = start || lesson.setup(),
     before,
     output,
     line
   for (let i = 0; i < commands.length; i++) {
-    const s = lesson.steps[i]
+    const s = steps[i]
     if (!s) throw Error('Invalid lesson progress')
     before = r
     if (s.choices) {
