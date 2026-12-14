@@ -451,6 +451,7 @@ function resultTitle(cmd) {
 function Lesson({ lesson }) {
   const [p, show] = useState(() => restore(lesson)),
     [menu, open] = useState(false),
+    [restartCount, resetInputs] = useState(0),
     [error, warn] = useState(''),
     [wrong, miss] = useState(null),
     [saved, persist] = useState(true)
@@ -568,7 +569,7 @@ function Lesson({ lesson }) {
             />
           ))}
         </div>
-        <section className="sheet" key={p.i + '-' + done}>
+        <section className="sheet" key={`${restartCount}-${p.i}-${done}`}>
           <div className="introText">
             <div>
               {!done && lesson.story && p.i === 0 && (
@@ -688,6 +689,7 @@ function Lesson({ lesson }) {
             open(false)
             warn('')
             miss(null)
+            resetInputs((count) => count + 1)
             show(initial())
           }}
         />
