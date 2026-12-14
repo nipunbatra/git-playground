@@ -76,7 +76,7 @@ export function layout(r) {
   }
 }
 const colors = ['#167867', '#cb752b', '#497bba', '#b4586c', '#707c37']
-function Graph({ r, open, focusFile }) {
+export function Graph({ r, open, focusFile, teaching = false }) {
   const { nodes, rows, cols } = layout(r),
     [scale, zoom] = useState(1)
   const tip = head(r)
@@ -105,6 +105,7 @@ function Graph({ r, open, focusFile }) {
     c.color = colors[c.lane % colors.length]
   }
   const active = nodes[tip]
+  const shown = (here) => (here && !teaching ? 1 : 2)
   useEffect(() => {
     const v = view.current
     if (!active) return
@@ -198,7 +199,7 @@ function Graph({ r, open, focusFile }) {
                           (a, b) =>
                             Number(b === r.branch) - Number(a === r.branch),
                         )
-                        .slice(0, here ? 1 : 2)
+                        .slice(0, shown(here))
                         .map((k) => (
                           <span
                             key={k}
@@ -214,8 +215,8 @@ function Graph({ r, open, focusFile }) {
                             {k.replace(/^#/, '')}
                           </span>
                         ))}
-                      {c.badges.length > (here ? 1 : 2) && (
-                        <span>+{c.badges.length - (here ? 1 : 2)}</span>
+                      {c.badges.length > shown(here) && (
+                        <span>+{c.badges.length - shown(here)}</span>
                       )}
                     </span>
                   ) : null}

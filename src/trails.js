@@ -154,7 +154,7 @@ function broken() {
 }
 export const missions = [
   lesson(
-    'Your first commit',
+    'Save a trail map',
     'You added Peak to map.txt. Save the new route so you can return to it later.',
     () => basics(edit),
     inspect,

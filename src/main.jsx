@@ -42,6 +42,7 @@ import {
 } from './git'
 import { Checkpoint, promptFor } from './learning'
 import './style.css'
+import School from './School'
 const number = (i) => String(i + 1).padStart(2, '0')
 const sandbox = missions.length
 const store = 'git-trails:v1'
@@ -68,15 +69,15 @@ function start(n, repo) {
     commands: [],
   }
 }
-function destination() {
-  const id = location.hash.slice(1)
+function destination(route) {
+  const id = route.replace(/^lab-/, '')
   if (id === 'sandbox') return sandbox
   return /^\d+$/.test(id) && +id > 0 && +id <= sandbox
     ? Number(id) - 1
     : get('current', 0)
 }
 function link(i) {
-  return '#' + (i === sandbox ? 'sandbox' : i + 1)
+  return '#' + (i === sandbox ? 'sandbox' : 'lab-' + (i + 1))
 }
 function sound(done) {
   try {
@@ -101,7 +102,13 @@ function Header({ n, go, open, won, audio, toggle }) {
   return (
     <header>
       <div className="headerWrap">
-        <button className="brand" onClick={() => open({ type: 'map' })}>
+        <button
+          className="brand"
+          title="Return to lessons"
+          onClick={() => {
+            location.hash = n === sandbox ? 'start' : String(n + 1)
+          }}
+        >
           <img alt="" src="./mark.svg" />
           Git Trails
         </button>
@@ -653,6 +660,9 @@ function Dialog({ data, close, go, won, n, r, save, reset }) {
                 1–5 in order, then try them again in Practice. You can jump to
                 any mission.
               </p>
+              <a href={n === sandbox ? '#start' : '#' + (n + 1)}>
+                Return to one step at a time
+              </a>
               <progress max={sandbox} value={won.length} />
               {worlds.map((w, i) => (
                 <section key={w}>
@@ -814,8 +824,8 @@ function Dialog({ data, close, go, won, n, r, save, reset }) {
     </dialog>
   )
 }
-function App() {
-  const [n, select] = useState(destination),
+function App({ route }) {
+  const [n, select] = useState(() => destination(route)),
     [state, setState] = useState(() => get('m' + n, start(n))),
     [won, setWon] = useState(() => get('wins', [])),
     [audio, setAudio] = useState(() => get('sound', false)),
@@ -851,7 +861,11 @@ function App() {
     window.scrollTo(0, 0)
   }
   useEffect(() => {
-    const change = () => go(destination())
+    // The parent owns hash navigation, including back and forward.
+    const idx = destination(route)
+    if (idx !== n) go(idx)
+  }, [route])
+  useEffect(() => {
     const key = (e) => {
       if (modal) return
       if (e.key === 'Escape') expand(false)
@@ -866,10 +880,8 @@ function App() {
         else document.querySelector('.hintArea .hint')?.click()
       }
     }
-    window.addEventListener('hashchange', change)
     window.addEventListener('keydown', key)
     return () => {
-      window.removeEventListener('hashchange', change)
       window.removeEventListener('keydown', key)
     }
   })
@@ -1051,4 +1063,19 @@ function App() {
     </>
   )
 }
-createRoot(document.getElementById('root')).render(<App />)
+function isLab(route) {
+  return route === 'sandbox' || /^lab-([1-9]|[12][0-9]|3[0-5])$/.test(route)
+}
+function Game() {
+  const [route, navigate] = useState(location.hash.slice(1))
+  useEffect(() => {
+    const change = () => {
+      navigate(location.hash.slice(1))
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
+  return isLab(route) ? <App route={route} /> : <School route={route} />
+}
+createRoot(document.getElementById('root')).render(<Game />)
