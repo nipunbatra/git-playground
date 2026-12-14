@@ -328,7 +328,7 @@ export const supported = {
   mv: '<from> <to>',
   branch: '[name] | -d <name>',
   switch: '[-c] <branch> | --detach <ref>',
-  checkout: '[-b] <branch> | <ref>',
+  checkout: '[-b] <branch> | <ref> | <file>',
   merge: '[--no-ff] <branch> | --abort',
   rebase: '<branch>',
   stash: '[push | list | pop | apply | drop]',
@@ -490,7 +490,8 @@ function run(r, line) {
     cmd === 'git',
     'Try git status, or open the field guide for available commands.',
   )
-  const sub = args.shift()
+  const verb = args.shift()
+  const sub = verb === 'stage' ? 'add' : verb
   check(
     Object.hasOwn(supported, sub),
     'Unknown command. Type help to get started.',
@@ -719,6 +720,17 @@ function run(r, line) {
     case 'switch':
     case 'checkout': {
       check(x, 'Choose a branch.')
+      if (
+        sub === 'checkout' &&
+        x in r.index &&
+        !(x in r.branches) &&
+        !(x in r.tags) &&
+        !flags.length &&
+        pos.length === 1
+      ) {
+        r.work[x] = r.index[x]
+        return 'Restored ' + x + ' from the staged copy.'
+      }
       if (has('-c', '-b')) {
         refName(x)
         check(!(x in r.branches), 'Branch already exists.')
@@ -852,6 +864,12 @@ function run(r, line) {
       )
       const key = refName(y || r.branch)
       if (sub === 'push') {
+        check(
+          y || r.upstream[key],
+          'This branch has no upstream yet. Name the destination with git push origin ' +
+            key +
+            '. Add -u to remember it for future pushes.',
+        )
         check(r.branches[key], 'No such local branch.')
         check(
           !r.origin[key] ||

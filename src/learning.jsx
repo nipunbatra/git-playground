@@ -1,51 +1,6 @@
 import React, { useState } from 'react'
 import { CheckCircle } from '@phosphor-icons/react'
 
-// Explanations for the very first encounters. Later missions use the guide.
-const intros = [
-  [
-    'Git keeps a history of your files. Type git status in the terminal to see which file changed.',
-    'Stage means choose what goes into the next snapshot. Watch the middle copy of map.txt when you run git add.',
-    'A commit saves a snapshot. The words after -m describe the change. Watch for a new dot by the fox.',
-  ],
-  [
-    'A repository is a project folder with a Git history. Start one in this empty practice folder.',
-    'This is a shell command. The > sign writes the words Day 1 into a new file called log.txt.',
-    'Git can see log.txt, but it is untracked. Add it so the first snapshot includes it.',
-    'Choose a message describing what you saved. This project will get its first dot.',
-  ],
-  [
-    'Someone staged two files. Remove snacks.txt from the selection while keeping your copy.',
-    'Check the middle column. Only the changed map should go into this snapshot.',
-  ],
-  [
-    'Look at the three versions of map.txt. Compare your latest edits with the copy you staged.',
-    'Compare the middle copy with the last saved snapshot. This is what a commit will save.',
-    'Make a prediction first. Will Git save Peak or River? Then commit to find out.',
-  ],
-  [
-    'The star in *.log matches any name. The quotes keep the shell from expanding the star.',
-    'The dot means the current folder. Look for the ignore rule in the staging area.',
-    'Save the ignore rule so your teammates can use it too.',
-  ],
-  [
-    'A branch is a name pointing to a commit. Create ridge and see whether the fox moves.',
-    'The fox marks HEAD, your current position. Switch to ridge before making new commits.',
-  ],
-]
-export function promptFor(n, i, cmd, glossary) {
-  const words = cmd.split(' ')
-  const shell = {
-    cat: 'Read a file without changing it.',
-    echo: 'Write text into a working file. One > replaces it and >> appends.',
-  }
-  return (
-    intros[n]?.[i] ||
-    glossary[words[1]] ||
-    shell[words[0]] ||
-    'Type the command in the terminal.'
-  )
-}
 const checks = {
   0: [
     'What saves a snapshot?',
@@ -99,7 +54,7 @@ const checks = {
     'Which reset keeps staged changes?',
     ['--soft', '--hard'],
     0,
-    'Soft moves the pointer while leaving your index and files alone.',
+    'Soft moves the pointer while leaving the staged copy and files alone.',
   ],
   21: [
     'Does fetch alone change the working files?',
@@ -120,9 +75,9 @@ const checks = {
     'B was safe and C was closed. That pins down the first bad change.',
   ],
 }
-export function Checkpoint({ n, fallback }) {
+export function Checkpoint({ n }) {
   const [answer, set] = useState(null)
-  if (!checks[n]) return <p>{fallback}</p>
+  if (!checks[n]) return null
   const [question, choices, correct, why] = checks[n]
   return (
     <div className="checkpoint">

@@ -162,3 +162,54 @@ test('show lists the two actual parents of the new merge', () => {
   assert.equal(parents.length, 2)
   assert.ok(output.includes('Merge: ' + parents.join(' ')))
 })
+
+test('beginner command equivalents work without changing what a lesson teaches', () => {
+  const l = intro[1],
+    r = journey(l, ['', 'git init', 'git status']).r
+  assert.deepEqual(
+    attempt(l.steps[3], r, 'git stage tickets.py').r,
+    attempt(l.steps[3], r, 'git add tickets.py').r,
+  )
+  const broken = journey(intro[2], [source(50, '+')]).r
+  assert.equal(
+    attempt(intro[2].steps[2], broken, 'git checkout tickets.py').r.work[file],
+    source(),
+  )
+  const practice = intro[3]
+  const logged = attempt(
+    practice.steps.at(-1),
+    journey(practice, solutions(practice).slice(0, -1)).r,
+    'git log',
+  )
+  assert.ok(logged.ok)
+  assert.match(logged.output, /Raise ticket price/)
+})
+test('a first push needs a destination until an upstream is set', () => {
+  const l = intro[4],
+    r = journey(l, solutions(l).slice(0, 2)).r
+  for (const line of ['git push', 'git push origin']) {
+    const result = attempt(l.steps[2], r, line)
+    assert.equal(result.ok, false)
+    assert.match(result.error, /git push origin main/)
+  }
+  assert.deepEqual(r.origin, {})
+  const pushed = attempt(l.steps[2], r, 'git push -u origin main').r
+  assert.equal(pushed.origin.main, head(r))
+  assert.equal(pushed.upstream.main, true)
+})
+test('a second add explains what it would overwrite without changing the saved answer', () => {
+  for (const [lesson, idx, now, was] of [
+    [intro[3], 5, '₹70', '₹60'],
+    [lessons[8], 4, 'River', 'Peak'],
+  ]) {
+    const { r } = journey(lesson, solutions(lesson).slice(0, idx))
+    const s = structuredClone(r)
+    const result = attempt(lesson.steps[idx], r, 'git add .')
+    assert.equal(result.ok, false)
+    assert.ok(
+      result.error.includes(now) && result.error.includes(was),
+      result.error,
+    )
+    assert.deepEqual(r, s)
+  }
+})

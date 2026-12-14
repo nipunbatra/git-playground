@@ -154,7 +154,7 @@ export function explainStep(cmd) {
   throw Error('Missing teaching note for ' + cmd)
 }
 const orientation = {
-  1: 'Try the same steps with a text file. The last saved route ends at Lake. Extend it to Peak and record the change.',
+  1: 'New project! A hiking club shared a map and its history with you. Your ticket code is safe in the Python lessons. Extend the route from Lake to Peak.',
   2: 'You have a new empty folder. Start a history here and use a plain text file as a field journal.',
   3: 'You accidentally selected two files. You want to share the route but keep your snack list private.',
   4: 'Choose a route to Peak for your team. Try a different ending, River, before you commit.',
@@ -283,7 +283,7 @@ function exercise(m, mission) {
           'Try the other route',
           'map.txt',
           'Camp → River',
-          'Replace Lake → Peak with River and save. Do not stage this edit.',
+          'Replace the whole line with Camp -> River and save. Leave this edit unstaged.',
           'Only the file on disk changed. Compare all three copies.',
         ),
         {
@@ -311,7 +311,7 @@ function exercise(m, mission) {
   }
   if (mission === 12) {
     l.steps[0].why =
-      'The merge commit connects both lines of work. Follow the two arrows back to Pack gear and Find lookout. Switch between Before and After to see the join.'
+      'The merge commit connects both lines of work. Follow the two arrows back to Pack gear and Find lookout. Select the merge dot to inspect its parents.'
     l.steps.unshift({
       title: 'How many parents will the merge have?',
       body: 'Follow the lines back from main and scout. Both added work since the fork. A parent is a version that a new commit builds on.',
@@ -360,7 +360,7 @@ export function attempt(step, r, line) {
   if (!clean)
     return {
       ok: false,
-      error: 'Enter a command first. You can ask for a hint.',
+      error: 'Enter a command first. Type help to see what you can inspect.',
     }
   const [program, verb] = clean.split(/\s+/)
   if (program === 'gti' || program === 'gt' || program === 'ti') {
@@ -437,6 +437,29 @@ export function attempt(step, r, line) {
         'The -a option would also stage your later edit. Leave it out to record just the version you selected.',
     }
   const result = execute(r, clean)
+  if (
+    result.ok &&
+    /^git (?:add|stage)\s/.test(clean) &&
+    !step.cmd.startsWith('git add ')
+  ) {
+    const path = ['tickets.py', 'map.txt'].find(
+      (k) =>
+        r.index[k] !== result.r.index[k] && r.index[k] && result.r.index[k],
+    )
+    if (path) {
+      const label = (val) =>
+        path === 'tickets.py' ? '₹' + val.split('\n')[1].split(' = ')[1] : val
+      return {
+        ok: false,
+        error:
+          'Running add again would replace ' +
+          label(r.index[path]) +
+          ' with ' +
+          label(result.r.index[path]) +
+          ' in Staged. Your staged copy is unchanged.',
+      }
+    }
+  }
   if (!result.ok && /Unknown command|field guide/i.test(result.out))
     return {
       ok: false,
@@ -459,15 +482,19 @@ export function attempt(step, r, line) {
         'Amend replaces an existing version. For this step, add a new version with git commit -m and a message.',
     }
   if (
+    !(step.cmd === 'git log --oneline' && clean === 'git log') &&
     !(step.cmd === 'git status' && /^git status (?:-s|--short)$/.test(clean)) &&
     !step.test(result.r, clean)
   )
     return {
       ok: false,
       error:
-        'That would do something else. Your files are unchanged. ' +
-        step.title +
-        '. Try the example or open Hint.',
+        'Your files are unchanged. This step needs ' +
+        step.cmd.split(' ').slice(0, 2).join(' ') +
+        '. ' +
+        (step.recall
+          ? 'Use Hint for a clue.'
+          : 'Check the example in the task.'),
     }
   return { ok: true, r: result.r, output: result.out, line: clean }
 }

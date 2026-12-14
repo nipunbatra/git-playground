@@ -99,7 +99,7 @@ const record = step(
   'Commit the new route',
   save,
   (r) => tree(r)['map.txt'] === route && head(r) !== tip,
-  'Git recorded the route you selected. Look for your message under the newest dot. The fox marks this version.',
+  'Git recorded the route you selected. Find your message in the commit history.',
 )
 const back = step(
   'Switch back to main',
@@ -133,7 +133,7 @@ const det = step(
   'HEAD now names a commit directly. A new branch can keep any work you make here.',
 )
 const inspect = step(
-  'Check the working tree',
+  'Check which files changed',
   'git status',
   did('git status'),
   'Modified means Git knows this file and you changed it. Only the copy on disk ends at Peak.',
@@ -218,7 +218,7 @@ export const missions = [
       'The file says River. The staged copy still says Peak.',
     ),
     step(
-      'Inspect the staged snapshot',
+      'Inspect the staged copy',
       'git diff --staged',
       (r, l) => did('git diff')(r, l) && /--(staged|cached)/.test(l),
       'The staged diff compares the staging area with the last commit.',
@@ -228,7 +228,7 @@ export const missions = [
       save,
       (r) =>
         tree(r)['map.txt'] === route && r.work['map.txt'] === 'Camp → River',
-      'The later edit is still in the working tree.',
+      'The River edit is still in your file. The commit kept Peak.',
     ),
   ),
   lesson(
@@ -245,7 +245,7 @@ export const missions = [
       'Stage the rule',
       'git add .',
       (r) => r.index['.gitignore'] === '*.log' && !r.index['hike.log'],
-      'The log stayed out of the index.',
+      'The log stayed out of Staged.',
     ),
     step(
       'Commit the rule',
@@ -395,7 +395,7 @@ export const missions = [
       'Mark the map resolved',
       add,
       (r) => !r.conflicts.length && r.index['map.txt'] === 'East + West',
-      'The index now has one agreed version.',
+      'Staged now holds the agreed version.',
     ),
     step(
       'Finish the merge',
@@ -467,7 +467,7 @@ export const missions = [
   ),
   lesson(
     'Discard a wrong turn',
-    'A bad edit replaced the map. Inspect it first, then restore the indexed version.',
+    'A bad edit replaced the map. Inspect it first, then restore the staged version.',
     changed,
     step(
       'Compare the map',
@@ -498,7 +498,7 @@ export const missions = [
   ),
   lesson(
     'Three kinds of reset',
-    'Move back one commit, then clear the index and finally discard your edits. Watch the three areas.',
+    'Move back one commit, then unstage the change and finally discard your edits. Watch the three areas.',
     update,
     step(
       'Move only the branch pointer',
@@ -507,10 +507,10 @@ export const missions = [
         head(r) === tip &&
         r.index['map.txt'] === route &&
         r.work['map.txt'] === route,
-      'Soft reset leaves the index and files intact.',
+      'Soft reset keeps the staged copy and your files intact.',
     ),
     step(
-      'Reset the index too',
+      'Reset the staged copy too',
       'git reset --mixed HEAD',
       (r) =>
         head(r) === tip &&
@@ -610,6 +610,7 @@ export const missions = [
       const id = 'fb381e2'
       r.commits[id] = { ...t.commits[t.origin.main], id }
       r.origin = { main: id }
+      r.upstream.main = true
       r.tracking = { main: tip }
       return r
     },
@@ -679,7 +680,7 @@ export const missions = [
     'Keep gear.txt locally, but stop tracking it in future snapshots.',
     seed,
     step(
-      'Remove only the indexed copy',
+      'Stop tracking gear.txt',
       'git rm --cached gear.txt',
       (r) => !('gear.txt' in r.index) && 'gear.txt' in r.work,
       'The staged deletion leaves your local copy alone.',
@@ -694,7 +695,7 @@ export const missions = [
       'Stage the ignore rule',
       'git add .gitignore',
       (r) => r.index['.gitignore'] === 'gear.txt',
-      'The index records the deletion and the new rule.',
+      'The deletion and the new rule are staged.',
     ),
     step(
       'Commit the change',
@@ -826,7 +827,7 @@ export const missions = [
         head(r) === head(update()) &&
         r.work['map.txt'] === old &&
         r.index['map.txt'] === route,
-      'Restore selected one file from an older snapshot. The index still holds the peak route.',
+      'Restore selected one file from an older snapshot. The staged copy still holds the peak route.',
     ),
     step(
       'Inspect the proposed fix',

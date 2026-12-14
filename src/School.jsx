@@ -1,26 +1,18 @@
-import React, { useEffect, useState, useRef, useLayoutEffect } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   List,
-  ArrowLeft,
   ArrowRight,
-  Play,
   CheckCircle,
   ArrowClockwise,
-  FilePy,
-  FileText,
   Terminal,
-  Lightbulb,
   X,
   CaretRight,
-  Cloud,
-  Desktop,
-  MapTrifold,
+  Lightbulb,
+  BookOpen,
+  ArrowUUpLeft,
+  ArrowUUpRight,
+  FileText,
 } from '@phosphor-icons/react'
-import { Fox } from './art'
-import Workspace from './Workspace'
-import { IconBtn } from './Board'
-import { head, ancestors } from './git'
-import { file } from './firstSteps'
 import {
   lessons,
   groups,
@@ -30,6 +22,14 @@ import {
   inspect,
   stepsFor,
 } from './path'
+import { total } from './firstSteps'
+import { head, execute, seed, write } from './git'
+import { missions } from './trails'
+import { IconBtn } from './Board'
+import { Checkpoint } from './learning'
+import { Fox, Scene } from './art'
+import Guide from './Guide'
+import { Editor, Console, GitState, projectFiles, Dialog } from './Workspace'
 import './school.css'
 
 const read = (k, otherwise) => {
@@ -80,6 +80,15 @@ function restore(lesson, start) {
       ![p.i, p.i + 1].includes(p.answers.length)
     )
       return initial()
+    // Older versions accepted an implicit first push without an upstream.
+    for (const [i, answer] of p.answers.entries()) {
+      if (
+        lesson.steps[i]?.cmd === 'git push origin main' &&
+        typeof answer === 'string' &&
+        /^(?:\$\s*)?git push(?: origin)?$/.test(answer.trim())
+      )
+        p.answers[i] = 'git push origin main'
+    }
     journey(lesson, p.answers, start)
     return p
   } catch {
@@ -93,93 +102,6 @@ function Booth() {
       <Fox />
     </div>
   )
-}
-function Python({ code, output }) {
-  const [, price, calc] = code.split('\n')
-  return (
-    <div className="python">
-      <div className="pyName">
-        <FilePy size={21} weight="duotone" />
-        {file}
-      </div>
-      <pre>
-        <span>
-          <i>1</i>tickets <em>=</em> <b>3</b>
-        </span>
-        <span>
-          <i>2</i>price <em>=</em> <b>{price.slice(-2)}</b>
-        </span>
-        <span>
-          <i>3</i>
-          <strong>print</strong>(tickets{' '}
-          <em>{calc.includes('*') ? '*' : '+'}</em> price)
-        </span>
-      </pre>
-      {output != null && (
-        <div className="output">
-          Output <code>{output}</code>
-        </div>
-      )}
-    </div>
-  )
-}
-function Remote({ r }) {
-  const left = ancestors(r, head(r)).length,
-    right = ancestors(r, r.origin?.main || null).length
-  return (
-    <div className="sharing">
-      <div>
-        <Desktop />
-        Your computer<strong>{left} commits</strong>
-      </div>
-      <span>{!r.origin ? 'Separate' : right ? 'Sent →' : 'Connected'}</span>
-      <div>
-        <Cloud />
-        Practice remote<strong>{right} commits</strong>
-      </div>
-    </div>
-  )
-}
-function Evidence({ lesson, step, done, session }) {
-  const { r, output } = session
-  const view = done ? step.out || step.view : step.view
-  if (!done && step.editor) return null
-  if (lesson.id === 'save' && done && !step.cmd && !step.choices)
-    return (
-      <div className="python terminalIntro">
-        <div className="pyName">
-          <Terminal /> Practice terminal · example
-        </div>
-        <pre>
-          <em>$ </em>git init
-        </pre>
-      </div>
-    )
-  if (view === 'code')
-    return (
-      <Python
-        code={r.work[file]}
-        output={done && step.action ? output : null}
-      />
-    )
-  if (lesson.id === 'share' && (!step.choices || done)) return <Remote r={r} />
-  if (!done || step.choices) return null
-  if (step.editor) return <pre className="readout">{r.work[step.editor]}</pre>
-  if (view === 'diff') {
-    const old = r.index[file].split('\n'),
-      now = r.work[file].split('\n')
-    const idx = old.findIndex((l, i) => l !== now[i])
-    return (
-      <div className="difference">
-        <code>− {old[idx]}</code>
-        <code>+ {now[idx]}</code>
-      </div>
-    )
-  }
-  if (output) return <pre className="readout">{output}</pre>
-  if (step.cmd?.startsWith('git diff'))
-    return <pre className="readout">No differences.</pre>
-  return null
 }
 function CourseMenu({ close, lesson, restart }) {
   const ref = useRef()
@@ -205,13 +127,19 @@ function CourseMenu({ close, lesson, restart }) {
         </div>
         <div className="dialogBody">
           <p>
-            New here? Start with Python. Progress saves after each step. Return
-            on this device.
+            New here? Start with Python. Your progress saves on this device.
+            Each numbered exercise opens a prepared project.
           </p>
+          {lesson.mission !== 0 && (
+            <button className="startOver" onClick={restart}>
+              <ArrowClockwise />
+              Restart this lesson
+            </button>
+          )}
           {groups.map((title, i) => (
             <details
               key={i}
-              open={Math.floor(lessons.indexOf(lesson) / 5) === i}
+              open={i === 0 || Math.floor(lessons.indexOf(lesson) / 5) === i}
             >
               <summary>
                 {i === 0 ? 'Start with Python' : 'Practice · ' + title}
@@ -236,15 +164,6 @@ function CourseMenu({ close, lesson, restart }) {
               ))}
             </details>
           ))}
-          <button className="startOver" onClick={restart}>
-            <ArrowClockwise />
-            Restart this lesson
-          </button>
-          <a className="lessonLink" href={'#lab-' + (lesson.mission || 1)}>
-            <MapTrifold />
-            Full workspace
-            <CaretRight />
-          </a>
           <a className="lessonLink" href="#sandbox">
             <Terminal />
             Free practice
@@ -255,186 +174,6 @@ function CourseMenu({ close, lesson, restart }) {
     </dialog>
   )
 }
-function Editor({ r, step, answer, error, clear }) {
-  const original = r.work[step.editor] || ''
-  const [draft, edit] = useState(original)
-  const area = useRef()
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        answer(draft)
-      }}
-    >
-      <div className="python editable">
-        <label className="pyName" htmlFor="fileEdit">
-          {step.editor === file ? <FilePy size={21} /> : <FileText size={21} />}
-          {step.editor}
-          <span>{draft !== original ? 'Unsaved edit' : 'Edit here'}</span>
-        </label>
-        <textarea
-          spellCheck={false}
-          ref={area}
-          rows={Math.max(3, original.split('\n').length)}
-          id="fileEdit"
-          value={draft}
-          onChange={(e) => {
-            edit(e.target.value)
-            clear()
-          }}
-          autoCorrect="off"
-          autoComplete="off"
-          autoCapitalize="off"
-          maxLength={4000}
-          onKeyDown={(e) => {
-            if (
-              (e.ctrlKey || e.metaKey) &&
-              (e.key === 'Enter' || e.key.toLowerCase() === 's')
-            ) {
-              e.preventDefault()
-              answer(draft)
-            }
-          }}
-        />
-      </div>
-      {error && (
-        <p className="correction" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="commandEnd">
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => {
-            edit(original)
-            clear()
-            area.current.focus()
-          }}
-        >
-          <ArrowClockwise />
-          Reset edit
-        </button>
-        <button className="goButton">
-          <Play weight="fill" />
-          {step.button}
-        </button>
-      </div>
-    </form>
-  )
-}
-function Command({ step, answer, error, r, clear }) {
-  const [text, edit] = useState('')
-  const [hint, help] = useState(0)
-  const [report, show] = useState(null)
-  const input = useRef()
-  useLayoutEffect(() => {
-    const field = input.current
-    const fit = () => {
-      field.style.height = 'auto'
-      field.style.height = field.scrollHeight + 'px'
-    }
-    fit()
-    window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
-  }, [text])
-  function run(e) {
-    e.preventDefault()
-    const result = attempt(step, r, text)
-    const out = !result.ok && inspect(r, text)
-    if (!result.ok && out != null) {
-      clear()
-      show('$ ' + text + '\n' + out)
-      edit('')
-      input.current.focus()
-    } else {
-      show(null)
-      answer(text)
-      if (!result.ok) input.current.focus()
-    }
-  }
-  const sample = !step.recall || hint === 2
-  return (
-    <form className="oneCommand" onSubmit={run}>
-      {sample && (
-        <div className="example">
-          <span>
-            {step.cmd.startsWith('git commit')
-              ? 'Example · write your own message'
-              : 'Type this command'}
-          </span>
-          <code>{step.cmd}</code>
-        </div>
-      )}
-      {!sample && hint === 1 && <p className="clue">{step.recall}</p>}
-      <label htmlFor="singleCommand">
-        <Terminal />
-        Practice terminal
-      </label>
-      <div className="typeLine">
-        <span aria-hidden>$</span>
-        <textarea
-          id="singleCommand"
-          ref={input}
-          spellCheck={false}
-          rows={1}
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          placeholder="Type here, then press Enter"
-          value={text}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) run(e)
-          }}
-          onChange={(e) => {
-            edit(e.target.value.replace(/[\r\n]+/g, ' '))
-            clear()
-          }}
-        />
-      </div>
-      {error && (
-        <p role="alert" className="correction">
-          {text.trim() && <code className="attempted">$ {text}</code>}
-          {error}
-        </p>
-      )}
-      {report && (
-        <>
-          <pre className="readout" role="status">
-            {report}
-          </pre>
-          <span className="inspectNotice">
-            {step.cmd === 'git status' && /^\$ (?:\$ )?git diff/.test(report)
-              ? 'Diff shows which lines changed. For a list of changed files, try git status.'
-              : step.cmd === 'git diff' && /^\$ (?:\$ )?git status/.test(report)
-                ? 'Status lists changed files. Use git diff to see the lines inside them.'
-                : 'You checked the project. Your task is still open.'}
-          </span>
-        </>
-      )}
-      <div className="commandEnd">
-        {!sample ? (
-          <button
-            className="secondary"
-            type="button"
-            onClick={() => {
-              help(hint + 1)
-              input.current.focus()
-            }}
-          >
-            <Lightbulb />
-            {hint ? 'Show example' : 'Hint'}
-          </button>
-        ) : (
-          <span className="instruction">Leave out the $ sign.</span>
-        )}
-        <button className="goButton">
-          <Play weight="fill" /> Run command
-        </button>
-      </div>
-    </form>
-  )
-}
 function resultTitle(cmd) {
   if (cmd.startsWith('git status')) return 'What Git sees'
   if (cmd.startsWith('git diff')) return 'Compare the two versions'
@@ -442,6 +181,10 @@ function resultTitle(cmd) {
   if (cmd.startsWith('git add ')) return 'Ready for the next commit'
   if (cmd.startsWith('git init')) return 'Git is ready in this folder'
   if (cmd.startsWith('git log')) return 'Your saved versions'
+  if (cmd.startsWith('git remote add')) return 'Connected to a remote'
+  if (cmd.startsWith('git restore --staged')) return 'The file is unstaged'
+  if (cmd.startsWith('git restore ')) return 'Your file is restored'
+  if (cmd.startsWith('git fetch')) return 'You downloaded the team’s commits'
   if (cmd.startsWith('git push')) return 'Your work is shared'
   if (cmd.startsWith('git switch') || cmd.startsWith('git branch'))
     return 'Where are you now?'
@@ -449,61 +192,163 @@ function resultTitle(cmd) {
     return 'What did you find?'
   return 'What changed?'
 }
+
+const sandbox = {
+  id: 'sandbox',
+  mission: 0,
+  title: 'Free practice',
+  setup: seed,
+  steps: [{}],
+}
+function sandboxStart() {
+  const prior = read('sandbox', null)
+  if (prior?.r) return prior
+  try {
+    const old = JSON.parse(
+      localStorage.getItem('git-trails:v1m' + missions.length),
+    )
+    if (old?.r) return { ...initial(), r: old.r, lines: old.lines }
+  } catch {}
+  return { ...initial(), r: seed() }
+}
+function response(line, out) {
+  if (out) return out
+  if (/^git (add|stage) /.test(line)) return 'Staged the saved file.'
+  if (line.startsWith('git diff')) return 'No differences.'
+  if (line.startsWith('git restore --staged'))
+    return 'Unstaged. Your file is unchanged.'
+  if (line.startsWith('git restore')) return 'Restored the file.'
+  if (line.startsWith('git branch '))
+    return 'Created a branch. Your current position stayed the same.'
+  if (line.startsWith('git remote add'))
+    return 'Connected to the practice remote. Nothing sent yet.'
+  return 'Done.'
+}
 function Lesson({ lesson }) {
-  const [start] = useState(() => startingPoint(lesson)),
-    [p, show] = useState(() => restore(lesson, start)),
-    [menu, open] = useState(false),
-    [restartCount, resetInputs] = useState(0),
+  const free = lesson === sandbox
+  const [start] = useState(() => startingPoint(lesson))
+  const [p, set] = useState(() =>
+    free ? sandboxStart() : restore(lesson, start),
+  )
+  const [modal, open] = useState(null),
     [error, warn] = useState(''),
+    [notice, tell] = useState(''),
     [wrong, miss] = useState(null),
+    [hint, help] = useState(0),
+    [picked, pick] = useState(null),
     [saved, persist] = useState(true)
-  const title = useRef(null),
-    mounted = useRef(false)
+  const [past, remember] = useState([]),
+    [future, ahead] = useState([])
+  const [trial, preview] = useState(null)
+  const [newName, rename] = useState('')
+  const [drafting, markDirty] = useState(false)
   const n = lessons.indexOf(lesson),
     steps = stepsFor(lesson, p.answers),
     step = steps[p.i],
-    done = p.answers.length > p.i,
-    last = p.i === steps.length - 1
-  const session = journey(lesson, p.answers, start),
+    done = !free && p.answers.length > p.i,
+    last = p.i === steps.length - 1,
     next = lessons[n + 1]
-  const ordinal = lesson.mission
-    ? 'Exercise ' + lesson.mission + ' of ' + (lessons.length - 5)
-    : 'Lesson ' + (n + 1) + ' of 5'
-
+  const session = free
+    ? { r: p.r, before: past.at(-1)?.r }
+    : journey(lesson, p.answers, start)
+  const r = trial?.r || session.r
+  const { paths, focus } = projectFiles(
+    r,
+    trial ? session.r : session.before,
+    step,
+    lesson,
+  )
+  const name = paths.includes(picked) ? picked : focus
+  const lines = trial?.lines || p.lines || []
+  const python = !lesson.mission && !free
+  const begin = !done && step.button?.startsWith('Run')
+  const terminal =
+    lesson.id !== 'start' && (lesson.id !== 'save' || p.i > 0 || done)
+  const active = r.initialized
+  const ready = !done && step.cmd && !trial
+  const first = lesson.id === 'start'
+  const recall = p.recall || step.recall
+  const ordinal = free
+    ? 'Sandbox'
+    : lesson.mission
+      ? 'Exercise ' + lesson.mission + ' of ' + missions.length
+      : 'Lesson ' + (n + 1) + ' of 5'
+  const title = useRef()
+  const close = () => open(null)
+  function clear() {
+    warn('')
+    tell('')
+    miss(null)
+  }
+  function transition(value) {
+    clear()
+    preview(null)
+    pick(null)
+    help(0)
+    markDirty(false)
+    set(value)
+  }
+  function replace(value) {
+    remember([...past.slice(-49), p])
+    ahead([])
+    transition(value)
+  }
+  function append(line, out, ok = true) {
+    return [...lines.slice(-49), { line, out, ok, i: p.i }]
+  }
   useEffect(() => {
     persist(store(lesson.id, p) && store('last', lesson.id))
-    if (last && done) {
-      store('done-' + lesson.id, true)
-      if (lesson.mission)
-        try {
-          const k = 'git-trails:v1wins'
-          const won = JSON.parse(localStorage.getItem(k) || '[]')
-          if (!won.includes(lesson.mission - 1))
-            localStorage.setItem(
-              k,
-              JSON.stringify([...won, lesson.mission - 1]),
-            )
-        } catch {}
-    }
+    if (!free && last && done) store('done-' + lesson.id, true)
     document.title = lesson.title + ' · Git Trails'
-    if (mounted.current) {
-      const primary = done
-        ? document.querySelector('.sheet .goButton')
-        : document.getElementById('singleCommand')
-      const target =
-        primary && (done || innerWidth > 760) ? primary : title.current
-      target?.focus({ preventScroll: true })
-    }
-    mounted.current = true
-    window.scrollTo(0, 0)
   }, [p])
-  function move(i, count) {
-    warn('')
-    miss(null)
-    show({ ...p, i, answers: p.answers.slice(0, count) })
-  }
-  function submit(value) {
-    if (done) return
+  useEffect(() => {
+    if (free) return
+    const field = done
+      ? document.querySelector('.sheet .goButton')
+      : step.cmd
+        ? document.getElementById('singleCommand')
+        : null
+    ;(field && innerWidth >= 900 ? field : title.current)?.focus({
+      preventScroll: true,
+    })
+    window.scrollTo(0, 0)
+  }, [p.i, done, p.recall])
+  useEffect(() => {
+    const keydown = (e) => {
+      if (
+        modal ||
+        document.querySelector('dialog[open]') ||
+        ['TEXTAREA', 'INPUT', 'SELECT'].includes(e.target.tagName) ||
+        e.ctrlKey ||
+        e.metaKey
+      )
+        return
+      if (e.key === '/' && terminal) {
+        e.preventDefault()
+        document.getElementById('singleCommand')?.focus()
+      }
+      if (e.key === '?') {
+        e.preventDefault()
+        open('guide')
+      }
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  })
+  function submit(value, k) {
+    if (free) {
+      const result = write(r, k, value)
+      if (!result.ok) {
+        warn(result.out)
+        return
+      }
+      replace({ ...p, r: result.r, lines: append('', result.out) })
+      pick(k)
+      close()
+      return
+    }
+    if (done || trial) return
+    if (step.editor && k !== step.editor) return
     if (step.choices) {
       if (value !== step.answer) {
         miss(value)
@@ -511,26 +356,152 @@ function Lesson({ lesson }) {
         return
       }
     } else {
-      const res = attempt(step, session.r, value)
-      if (!res.ok) {
-        warn(res.error)
+      const result = attempt(step, r, value)
+      if (!result.ok) {
+        warn(result.error)
         return
       }
     }
-    miss(null)
-    warn('')
-    show({ ...p, answers: [...p.answers, value] })
+    replace({ ...p, answers: [...p.answers, value] })
+  }
+  function log(nextLines) {
+    if (trial) preview({ ...trial, lines: nextLines })
+    else set({ ...p, lines: nextLines })
+  }
+  function run(raw) {
+    clear()
+    const line = raw
+      .replace(/^\$\s+/, '')
+      .replace(/[“”]/g, '"')
+      .replace(/[‘’]/g, "'")
+    if (line === 'clear') {
+      log([])
+      return true
+    }
+    if (free) {
+      if (line === 'help') {
+        open('guide')
+        return true
+      }
+      if (drafting && !inspect(r, line)) {
+        warn('Save or reset your edit first.')
+        return false
+      }
+      const result = execute(r, line)
+      const value = {
+        ...p,
+        r: result.r,
+        lines: append(line, response(line, result.out), result.ok),
+      }
+      if (result.ok && JSON.stringify(r) !== JSON.stringify(result.r))
+        replace(value)
+      else set(value)
+      return result.ok
+    }
+    const result = ready && attempt(step, r, raw)
+    if (result?.ok) {
+      replace({
+        ...p,
+        answers: [...p.answers, raw],
+        lines: append(line, response(line, result.output)),
+      })
+      return true
+    }
+    const report = inspect(r, raw)
+    if (report != null) {
+      log(append(line, report))
+      if (ready)
+        tell(
+          step.cmd === 'git status' && line.startsWith('git diff')
+            ? 'Diff shows changed lines. For a list of files, use git status.'
+            : step.cmd === 'git diff' && line === 'git status'
+              ? 'Status lists files. Use git diff to see which lines changed.'
+              : 'You can keep exploring. Your task is still open.',
+        )
+      return true
+    }
+    if (
+      !trial &&
+      ['practice', '4'].includes(lesson.id) &&
+      /^(git (add|stage) (tickets\.py|map\.txt|\.))$/.test(line)
+    ) {
+      const path = python ? 'tickets.py' : 'map.txt'
+      const updated = execute(r, line)
+      if (
+        updated.ok &&
+        r.work[path] !== r.index[path] &&
+        r.index[path]?.includes(python ? 'price = 60' : 'Peak') &&
+        r.work[path]?.includes(python ? 'price = 70' : 'River') &&
+        r.index[path] !== r.commits[head(r)]?.tree[path]
+      ) {
+        preview({
+          r: updated.r,
+          lines: append(
+            line,
+            python
+              ? 'Staged the ₹70 experiment.'
+              : 'Staged the route to River.',
+          ),
+        })
+        return true
+      }
+    }
+    const message = trial
+      ? 'Undo the practice change to return to your task.'
+      : result?.error ||
+        (done
+          ? 'This step is complete. Choose Continue or inspect the project with git status.'
+          : 'Finish the task first. You can still inspect the project with git status.')
+    warn(message)
+    log(append(line, message, false))
+    return false
+  }
+  function undo() {
+    if (trial) {
+      set({
+        ...p,
+        lines: append('', 'Practice undo · Restored the previous staged copy.'),
+      })
+      preview(null)
+      clear()
+      tell(
+        'Your earlier staged copy is back. The file on disk stayed the same.',
+      )
+      return
+    }
+    if (past.length) {
+      ahead([p, ...future])
+      remember(past.slice(0, -1))
+      transition(past.at(-1))
+      return
+    }
+    if (free) return
+    const i = done ? p.i : p.i - 1
+    if (i >= 0) {
+      ahead([p, ...future])
+      transition({
+        ...p,
+        i,
+        answers: p.answers.slice(0, i),
+        lines: lines.filter((l) => l.i < i),
+      })
+    } else if (n > 0) location.hash = '#' + lessons[n - 1].id
+  }
+  function redo() {
+    remember([...past, p])
+    transition(future[0])
+    ahead(future.slice(1))
   }
   function advance() {
     if (last) location.hash = next ? '#' + next.id : '#sandbox'
-    else move(p.i + 1, p.i + 1)
+    else transition({ ...p, i: p.i + 1 })
   }
-  function back() {
-    if (done) move(p.i, p.i)
-    else if (p.i) move(p.i - 1, p.i - 1)
-    else if (n) location.hash = '#' + lessons[n - 1].id
+  function restart(recall = false) {
+    close()
+    remember([])
+    ahead([])
+    transition({ ...initial(), recall })
   }
-  const active = session.r.initialized
   const heading = done
     ? step.choices
       ? 'That’s right.'
@@ -540,54 +511,149 @@ function Lesson({ lesson }) {
           ? step.button === 'Save & run'
             ? 'Saved and tested'
             : 'File saved'
-          : step.button.includes('Run')
+          : begin || step.button.includes('Run')
             ? 'Your result'
             : 'Meet the terminal'
     : step.title
+  const question =
+    lesson.id === 'save' && step.choices
+      ? [step.choices[0], p.answers[4].trim().replace(/^\$\s+/, '')]
+      : step.choices
+  const lastTest = p.answers.findLastIndex(
+    (_, i) =>
+      steps[i].editor ||
+      steps[i].button?.startsWith('Run') ||
+      steps[i].cmd?.startsWith('git restore'),
+  )
+  const output =
+    python &&
+    lastTest >= 0 &&
+    (steps[lastTest].button === 'Save & run' ||
+      steps[lastTest].button?.startsWith('Run'))
+      ? total(r.work['tickets.py'])
+      : null
+  const context = free
+    ? 'Sandbox'
+    : python
+      ? 'Ticket office'
+      : groups[Math.ceil(lesson.mission / 5)]
   return (
     <div className="school">
       <header>
         <div className="mast">
-          <a href="#start" className="brand">
-            <img src="./mark.svg" alt="" />
+          <a className="brand" href="#start">
+            <img alt="" src="./mark.svg" />
             Git Trails
           </a>
-          <button onClick={() => open(true)}>
+          <span className="crumb">{context}</span>
+          <button onClick={() => open('guide')}>
+            <BookOpen />
+            Field guide
+          </button>
+          <button onClick={() => open('lessons')}>
             <List />
             Lessons
           </button>
         </div>
       </header>
-      <main className={active ? 'lessonPage inRepo' : 'lessonPage'}>
+      <main
+        className={
+          'lessonPage' +
+          (free ? ' free' : '') +
+          (step.cmd || trial ? ' commandStep' : '') +
+          (step.choices ? ' predicting' : '') +
+          (active ? ' inRepo' : '') +
+          (first ? ' welcome' : '') +
+          (ready ? ' commanding' : '') +
+          (step.choices && !done && lesson.mission >= 6 ? ' graphQuiz' : '')
+        }
+      >
         <div className="courseTrack">
           <span>{ordinal}</span>
           <strong>{lesson.title}</strong>
-          <small>
-            Step {p.i + 1} of {steps.length}
-          </small>
+          {!free && (
+            <small>
+              Step {p.i + 1} of {steps.length}
+            </small>
+          )}
         </div>
-        <div className="courseProgress">
-          {steps.map((s, i) => (
-            <div
-              key={i}
-              className={
-                i < p.i || (i === p.i && done)
-                  ? 'filled'
-                  : i === p.i
-                    ? 'present'
-                    : ''
-              }
-            />
-          ))}
-        </div>
+        {!free && (
+          <div className="courseProgress">
+            {steps.map((s, i) => (
+              <div
+                key={i}
+                className={
+                  i < p.i || (i === p.i && done)
+                    ? 'filled'
+                    : i === p.i
+                      ? 'present'
+                      : ''
+                }
+              />
+            ))}
+          </div>
+        )}
         <div className="lessonGrid">
-          <section className="sheet" key={`${restartCount}-${p.i}-${done}`}>
-            <div className="introText">
-              <div>
-                {!done && lesson.story && p.i === 0 && (
-                  <p className="scenario">{lesson.story}</p>
-                )}
-                {done && (
+          <section className="sheet" aria-label="Current task">
+            {trial ? (
+              <>
+                <div className="eyebrow">Try it safely</div>
+                <h1>You staged {python ? '₹70' : 'River'} too.</h1>
+                <p>
+                  Running add again replaced {python ? '₹60' : 'Peak'} in
+                  Staged. A commit now would include your experiment.
+                </p>
+                <button className="goButton" onClick={undo}>
+                  <ArrowUUpLeft />
+                  Undo last change
+                </button>
+                <p className="subtle">
+                  This undo is a game control. Real Git has no general undo
+                  button.
+                </p>
+              </>
+            ) : free ? (
+              <>
+                <div className="eyebrow">Your playground</div>
+                <h1>Explore freely</h1>
+                <p>
+                  Edit files or try commands here. Your lessons stay separate.
+                  Use Undo to take a change back.
+                </p>
+                <details className="scenes">
+                  <summary>Start from a scene</summary>
+                  {[
+                    [0, 'Changed map'],
+                    [12, 'Diverging routes'],
+                    [13, 'Merge conflict'],
+                    [21, 'Teammate ahead'],
+                    [1, 'Empty folder'],
+                  ].map(([i, label]) => (
+                    <button
+                      className="sceneBtn"
+                      key={i}
+                      disabled={drafting}
+                      onClick={() =>
+                        replace({ ...initial(), r: missions[i].setup() })
+                      }
+                    >
+                      {label}
+                      <CaretRight />
+                    </button>
+                  ))}
+                  <button
+                    className="secondary"
+                    disabled={drafting}
+                    onClick={() => replace({ ...initial(), r: seed() })}
+                  >
+                    <ArrowClockwise />
+                    Reset sandbox
+                  </button>
+                </details>
+              </>
+            ) : (
+              <>
+                {done ? (
                   <div className="doneLabel">
                     <CheckCircle weight="fill" />
                     {last
@@ -596,147 +662,266 @@ function Lesson({ lesson }) {
                         : 'Lesson complete'
                       : 'Step complete'}
                   </div>
+                ) : (
+                  <div className="eyebrow">
+                    {step.choices
+                      ? 'Your turn'
+                      : step.cmd
+                        ? 'In the terminal'
+                        : step.editor
+                          ? 'In the editor'
+                          : begin
+                            ? 'Run the program'
+                            : 'Getting started'}
+                  </div>
                 )}
                 <h1 tabIndex="-1" ref={title}>
                   {heading}
                 </h1>
-                {!done && (
-                  <p>
-                    {p.recall && step.cmd
-                      ? 'Try the command from memory. Use Hint if you need a reminder.'
-                      : step.body}
-                  </p>
+                {!done && lesson.story && p.i === 0 && (
+                  <p className="scenario">{lesson.story}</p>
                 )}
-              </div>
-              {!done && n === 0 && p.i === 0 && <Booth />}
-            </div>
-            {done && session.line && (
-              <code className="ran">$ {session.line}</code>
+                {done ? (
+                  <>
+                    <p className="result" role="status">
+                      {step.why}
+                    </p>
+                    {session.line && /^\s*\$\s+/.test(p.answers[p.i]) && (
+                      <p className="promptNote">
+                        The terminal supplies the $ prompt. Next time type just
+                        the command.
+                      </p>
+                    )}
+                    {last && lesson.mission && (
+                      <Checkpoint n={lesson.mission - 1} />
+                    )}
+                    <button className="goButton" onClick={advance}>
+                      {last
+                        ? next
+                          ? 'Next · ' + next.title
+                          : 'Explore the sandbox'
+                        : 'Continue'}
+                      <ArrowRight weight="bold" />
+                    </button>
+                    {last && lesson.mission && !p.recall && (
+                      <button
+                        className="secondary"
+                        onClick={() => restart(true)}
+                      >
+                        <ArrowClockwise />
+                        Try from memory
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      {p.recall && step.cmd
+                        ? 'Try the command from memory. Use Hint if you need a reminder.'
+                        : step.body}
+                    </p>
+                    {question ? (
+                      <div className="choices">
+                        {question.map((opt, i) => (
+                          <button
+                            key={i}
+                            className={wrong === i ? 'wrong' : ''}
+                            onClick={() => submit(i)}
+                          >
+                            {opt}
+                            <CaretRight />
+                          </button>
+                        ))}
+                      </div>
+                    ) : step.cmd ? (
+                      <>
+                        {!recall || hint === 2 ? (
+                          <div className="example">
+                            <span>
+                              {step.cmd.startsWith('git commit')
+                                ? 'Example · write your own message'
+                                : 'Type this command'}
+                            </span>
+                            <code>{step.cmd}</code>
+                          </div>
+                        ) : (
+                          <>
+                            {hint === 1 && (
+                              <p className="clue">{step.recall || step.body}</p>
+                            )}
+                            <button
+                              className="secondary"
+                              onClick={() => {
+                                help(hint + 1)
+                                document
+                                  .getElementById('singleCommand')
+                                  ?.focus({ preventScroll: true })
+                              }}
+                            >
+                              <Lightbulb />
+                              {hint ? 'Show example' : 'Hint'}
+                            </button>
+                          </>
+                        )}
+                      </>
+                    ) : step.editor ? (
+                      <div className="targetFile">
+                        <FileText />
+                        {step.editor}
+                      </div>
+                    ) : (
+                      !begin && (
+                        <button className="goButton" onClick={() => submit('')}>
+                          {step.button}
+                          <ArrowRight />
+                        </button>
+                      )
+                    )}
+                  </>
+                )}
+              </>
             )}
-            {done && session.line && /^\s*\$\s+/.test(p.answers[p.i]) && (
-              <p className="promptNote">
-                The terminal supplies the $ prompt. We left it out for you. In a
-                real terminal, type only the command after it.
+            {error && modal !== 'new' && (
+              <p role="alert" className="correction">
+                {error}
               </p>
             )}
-            <Evidence {...{ step, lesson, session, done }} />
-            {done ? (
-              <>
-                <p className="result" role="status">
-                  {step.why}
-                </p>
-                <div className="actionRow">
-                  {last && lesson.mission && !p.recall && (
-                    <button
-                      className="secondary"
-                      onClick={() => show({ ...initial(), recall: true })}
-                    >
-                      <ArrowClockwise />
-                      Try from memory
-                    </button>
-                  )}
-                  <button className="goButton" onClick={advance}>
-                    {last
-                      ? next
-                        ? 'Next · ' + next.title
-                        : 'Explore the sandbox'
-                      : 'Continue'}
-                    <ArrowRight weight="bold" />
-                  </button>
-                </div>
-              </>
-            ) : step.choices ? (
-              <div className="choices">
-                {step.choices.map((opt, i) => (
-                  <button
-                    key={i}
-                    className={wrong === i ? 'wrong' : ''}
-                    onClick={() => submit(i)}
-                  >
-                    {opt}
-                    <CaretRight />
-                  </button>
-                ))}
-                {error && (
-                  <p className="correction" role="alert">
-                    {error}
-                  </p>
-                )}
-              </div>
-            ) : step.editor ? (
-              <Editor
-                clear={() => warn('')}
-                r={session.r}
-                step={step}
-                answer={submit}
-                error={error}
-              />
-            ) : step.cmd ? (
-              <Command
-                step={p.recall ? { ...step, recall: step.body } : step}
-                r={session.r}
-                clear={() => warn('')}
-                answer={submit}
-                error={error}
-              />
-            ) : (
-              <div className="actionRow">
-                <button className="goButton" onClick={() => submit('')}>
-                  {step.button.includes('Run') && <Play weight="fill" />}
-                  {step.button}
-                  {!step.button.includes('Run') && <ArrowRight />}
-                </button>
-              </div>
+            {notice && (
+              <p className="inspectNotice" role="status">
+                {notice}
+              </p>
+            )}
+            {first && <Booth />}
+            {lesson.mission > 0 && p.i === 0 && !done && (
+              <Scene world={Math.floor((lesson.mission - 1) / 5)} />
             )}
           </section>
+          <div className="tools">
+            <Editor
+              {...{
+                r,
+                paths,
+                name,
+                step,
+                done,
+                submit,
+                free,
+                output,
+                begin,
+                clear,
+                markDirty,
+              }}
+              select={pick}
+              changed={done && session.before?.work[name] !== r.work[name]}
+              newFile={() => {
+                rename('')
+                clear()
+                open('new')
+              }}
+            />
+            {terminal && (
+              <Console
+                r={r}
+                lines={lines}
+                run={run}
+                guide={() => open('guide')}
+                clear={clear}
+                ready={!!ready || free}
+                python={python}
+                lesson={lesson}
+              />
+            )}
+          </div>
           {active && (
-            <Workspace
+            <GitState
               key={p.i + '-' + done}
-              session={session}
-              step={step}
               lesson={lesson}
-              done={done}
+              session={{ r, before: trial ? session.r : session.before }}
+              step={step}
+              done={done || !!trial || free}
+              name={name}
+              free={free}
             />
           )}
         </div>
         <div className="courseFoot">
-          {p.i > 0 || n > 0 || done ? (
-            <button onClick={back}>
-              <ArrowLeft />
-              Back
-            </button>
-          ) : (
-            <span />
-          )}
-          {!saved ? (
-            <span>Session only · Storage unavailable</span>
-          ) : lesson.mission ? (
-            <a href={'#lab-' + lesson.id}>
-              Open full workspace <ArrowRight />
-            </a>
-          ) : (
-            <span>In-browser practice · No installation or account needed</span>
-          )}
+          <button
+            disabled={
+              drafting || (!trial && !past.length && !p.i && !done && n <= 0)
+            }
+            onClick={undo}
+          >
+            <ArrowUUpLeft />
+            {!past.length && !p.i && !done && n > 0
+              ? 'Previous lesson'
+              : 'Undo'}
+          </button>
+          <button
+            disabled={drafting || !future.length || !!trial}
+            onClick={redo}
+          >
+            <ArrowUUpRight />
+            Redo
+          </button>
+          <span>
+            {!saved
+              ? 'Session only · Storage unavailable'
+              : free
+                ? 'Free practice · Stored on this device'
+                : lesson.mission
+                  ? 'Each exercise starts with a prepared project.'
+                  : 'Practice only · No files leave your browser.'}
+          </span>
         </div>
       </main>
-      {menu && (
-        <CourseMenu
-          close={() => open(false)}
-          lesson={lesson}
-          restart={() => {
-            open(false)
-            warn('')
-            miss(null)
-            resetInputs((count) => count + 1)
-            show(initial())
+      {modal === 'lessons' && (
+        <CourseMenu lesson={lesson} close={close} restart={() => restart()} />
+      )}
+      {modal === 'guide' && (
+        <Dialog title="Field guide" close={close}>
+          <Guide />
+        </Dialog>
+      )}
+      {modal === 'new' && (
+        <Dialog
+          title="New file"
+          close={() => {
+            clear()
+            close()
           }}
-        />
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (newName.trim() in r.work) {
+                warn('That file already exists.')
+                return
+              }
+              submit('', newName.trim())
+            }}
+          >
+            <label>
+              Filename
+              <input
+                autoFocus
+                value={newName}
+                onChange={(e) => rename(e.target.value)}
+                placeholder="notes.txt"
+              />
+            </label>
+            {error && <p className="correction">{error}</p>}
+            <button className="goButton">Create file</button>
+          </form>
+        </Dialog>
       )}
     </div>
   )
 }
 export default function School({ route }) {
   const path = route || read('last', 'start')
-  const lesson = lessons.find((l) => l.id === path) || lessons[0]
+  const lesson =
+    path === 'sandbox'
+      ? sandbox
+      : lessons.find((l) => l.id === path) || lessons[0]
   return <Lesson key={lesson.id} lesson={lesson} />
 }

@@ -14,9 +14,11 @@
 
 The editor accepts changes to the practice files. Type each command into the empty terminal. New commands have a visible example. For familiar commands, **Hint** gives a clue and **Show example** reveals the syntax. You still enter the command yourself.
 
-After Git starts tracking the project, compare **Your file**, **Staging area** and **Last commit**. Select a copy or a dot in the history to see its contents. **Before** and **After** let you compare the effect of an action without undoing it. Type `git status`, `git diff`, `git diff --staged`, `git log --oneline` or `help` in the terminal, or open **Inspect with Git**. An inspection only advances a step that asks for that report.
+The editor stays open above one terminal. Use the tabs or Explorer to change files. Compare **File**, **Staged** and **Committed** to see which copy each action changed. Select a row to see the full text and learn what updates it. **Pushed** appears when you connect to the practice GitHub repository. Branch exercises expand the commit list into a graph. Select a commit to read its files without moving your branch.
 
-The 35 exercises that follow each start from a prepared project. Open **Lessons** to choose a topic or restart the current lesson. After an exercise, choose **Try from memory** to hide the examples. The full workspace is optional. It has a graph, a file editor, undo and redo, and a terminal with a command reference. The focused lessons and the full workspace have separate practice files.
+Type `git status`, `git diff`, `git diff --staged`, `git log --oneline` or `help` in the same terminal during a task. The up and down arrows recall previous commands. In the ticket and map challenges, try staging the second edit. **Undo last change** lets you see and reverse the mistake in the practice project.
+
+Each of the 35 exercises starts with a prepared project. Open **Lessons** to choose a topic, restart the current lesson or enter **Free practice**. After an exercise, **Try from memory** hides the examples. The sandbox uses the same controls with its own files and starting scenes for free exploration. Old `#lab-N` links now open exercise `#N` and its saved lesson progress. The old independent lab snapshots stay in browser storage and are not used to overwrite guided work.
 
 ## For instructors
 
@@ -30,13 +32,13 @@ The 35 exercises that follow each start from a prepared project. Open **Lessons*
 | [26 · Summit trials](https://nipunbatra.github.io/git-playground/#26) | Where can you find a [lost commit](https://nipunbatra.github.io/git-playground/#27)? |
 | [31 · Trail detectives](https://nipunbatra.github.io/git-playground/#31) | How few checks identify the [first bad change](https://nipunbatra.github.io/git-playground/#35)? |
 
-For beginners, run the ticket example first and let students predict the output before each change. When they can recover the program, try exercises 4, 12, 13, 19 and 22. Pause after each command and ask a student to point out what changed. Restart restores just the current exercise. Completion earns 100 XP once per mission. Progress and practice files stay in this browser's local storage. Use fictional examples.
+For beginners, run the ticket example first and let students predict the output before each change. When they can recover the program, try exercises 4, 12, 13, 19 and 22. Pause after each command and ask a student to point out what changed. Restart restores just the current exercise. A check mark in Lessons shows which exercises you completed. Progress and practice files stay in this browser's local storage. Use fictional examples.
 
 ## What runs here
 
 The editor checks the three lines of the ticket calculator and evaluates multiplication or addition in the browser. It accepts the requested edits in each task. It has no general-purpose Python interpreter. A deterministic JavaScript model handles a subset of Git and shell syntax. The Field guide lists commands. There is no shell access, server, login, GitHub write access or network remote. The practice remote named camp lives in memory. Undo and redo are game controls for up to 50 turns in the current session. The local reflog is a separate concept.
 
-- The index and each commit store complete text snapshots. In the full workspace, the bottom row shows the **changes** between adjacent snapshots. Last commit compares against its first parent.
+- The index and each commit store complete text snapshots. The status label summarizes differences between these copies. After a commit the staged copy matches the latest commit, so Git reports no staged changes.
 - IDs are illustrative. Graph layout, messages, diffs, ignore patterns and line attribution are simplified. Conflict detection works at file level. Changing to a different history requires a clean workspace.
 - Practice rebase and bisect use linear histories. Overlapping replay patches stop without modifying the exercise. Pull uses merge. The game omits interactive rebase, hooks, permissions, real remotes, GitHub pull requests and CI execution.
 - Verify commands on a disposable repository before using them in a real project. Real Git cannot undo arbitrary working-tree edits.
@@ -53,7 +55,7 @@ npm run dev
 
 The test suite plays all solutions and compares a representative sequence against native Git in an isolated temporary directory. The native comparison never operates on this checkout.
 
-For a complete browser playthrough, run `npm run build` then `uv run --with playwright python tests/playthrough.py` with Chrome installed. The test loads the local build in a fresh profile. Pass the published game URL as a final argument to check a deployment. It tries wrong edits, hints, custom commits, replaying changes, and resuming after a reload across desktop and phone widths.
+For a complete browser playthrough, run `npm run build` then `uv run --with playwright python tests/playthrough.py` with Chrome installed. The test loads the local build in a fresh profile. Pass the published game URL as a final argument to check a deployment. It tries wrong edits, hints, custom commits, recovering from a second add, and resuming after a reload across desktop and phone widths.
 
 To publish, run `npm run build` and commit the generated `docs/` alongside the source. GitHub Pages serves `main` from `/docs`. The game uses relative asset URLs and hash routes. All fonts, icons and artwork load locally.
 

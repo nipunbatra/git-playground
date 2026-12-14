@@ -104,7 +104,7 @@ export const intro = [
       },
       {
         title: 'One small edit',
-        body: 'Try making a mistake. In the editor below, replace * with + on line 3, then save. That replaces the working code in your file.',
+        body: 'Try making a mistake. In the editor, replace * with + on line 3, then save. That replaces the working code in your file.',
         view: 'code',
         ...editTicket(50, '+', false),
         why: 'The file now adds 3 and 50. Imagine you close your editor and lose the undo history.',
@@ -141,14 +141,14 @@ export const intro = [
         view: 'code',
         button: 'See how to talk to Git',
         action: (r) => ({ r }),
-        why: 'A terminal lets you type instructions. The $ sign marks where your command starts. On the next screen, type only git init. The terminal is already in your project folder.',
+        why: 'A terminal lets you type instructions. The $ sign marks where your command starts. When you continue, type only git init. The terminal is already in your project folder.',
       },
       command(
         'Start a history for this folder',
-        'The first word, git, chooses the program. The second, init, means initialize. Type the example in the terminal below. Press Enter to set up Git in this folder.',
+        'The first word, git, chooses the program. The second, init, means initialize. Type the example in the terminal. Press Enter to set up Git in this folder.',
         'git init',
         (r) => r.initialized,
-        'The folder is now a Git repository, often called a repo. That means it has a place for version history. The history is still empty. You do this once per project.',
+        'The folder is now a Git repository, often called a repo. That means it has a place for version history. Untracked means Git sees your file but has no saved copy yet.',
         { out: 'folder' },
       ),
       command(
@@ -160,7 +160,7 @@ export const intro = [
       ),
       command(
         'Choose the file to remember',
-        'Git calls a saved version a commit. Use add followed by the filename to select a copy for the next commit. Git keeps that copy in the staging area, also called the index.',
+        'Git calls a saved version a commit. Use add and the filename to choose a copy for the next commit. Look for it under Staged. Git calls this the staging area or index.',
         add,
         (r) => r.index[file] === source(),
         'You staged tickets.py. The original file is still in your folder. You can select more files before recording the version.',
@@ -179,7 +179,7 @@ export const intro = [
         'You selected tickets.py and recorded a version. Which command made the entry in your history?',
         ['git add tickets.py', 'git commit -m "Calculate ticket total"'],
         1,
-        'Add chooses the contents. Commit records the selected contents in history. Your editor’s Save button only changes the file on disk.',
+        'Add chooses the contents. Commit records the selected contents in history. Saving in the editor changes only the file on disk.',
         'Add prepares the selection. If you stop there, there’s still no entry in history.',
       ),
     ],
@@ -206,7 +206,7 @@ export const intro = [
       ),
       command(
         'Get the multiplication back',
-        'The restore command replaces the file with its staged copy. We never staged the mistake, so that copy is still correct. In a real project, check the difference first because restore discards your unselected edits.',
+        'The restore command replaces the file with its staged copy. We never staged the mistake, so that copy is still correct. In a real project, check the difference first because restore discards your unstaged edits.',
         'git restore tickets.py',
         (r) => r.work[file] === source(),
         'The multiply sign is back in tickets.py. You recovered the code without retyping it.',
@@ -239,7 +239,7 @@ export const intro = [
         'Ask Git which file changed. Try typing the command you used to get a report. If you need help, reveal a hint.',
         'git status',
         use('git status'),
-        'Modified means Git already knows this file and its contents have changed. Unstaged means this edit is still outside the next selection.',
+        'Modified means Git already knows this file and its contents have changed. Unstaged means this edit is still outside the staged copy.',
         {
           recall:
             'Start with git. The second word means the current state of something.',
@@ -250,7 +250,7 @@ export const intro = [
         'Choose the current contents of tickets.py for the next version. The command needs both an action and a filename.',
         add,
         (r) => r.index[file] === source(60),
-        'The selection now contains price = 60. The earlier saved version still contains price = 50.',
+        'Staged now contains price = 60. The earlier saved version still contains price = 50.',
         {
           recall:
             'Use the action add, followed by a space and the filename tickets.py.',
@@ -265,11 +265,11 @@ export const intro = [
       },
       question(
         'Which price will Git record?',
-        'You selected ₹60 and then saved another edit. If you commit now, which price will your teammate find in that version?',
+        'You selected ₹60 and then saved another edit. Which price will your next local commit record?',
         ['₹50', '₹60', '₹70'],
         1,
         'Git records the staged copy. It stays at ₹60 until you select another change.',
-        'Check the middle column. Saving a file updates only the copy on disk. The last git add chose the version for the commit.',
+        'Look at Staged. Saving a file updates only the copy on disk. The last git add chose the version for the commit.',
       ),
       command(
         'Record the price change',
@@ -284,7 +284,7 @@ export const intro = [
       ),
       command(
         'Check the leftover edit',
-        'Compare your file with the selection before throwing away the trial price.',
+        'Compare your file with the staged copy before throwing away the trial price.',
         'git diff',
         use('git diff'),
         'Only the price changed. The minus line is the selected ₹60 and the plus line is the experimental ₹70.',
@@ -292,7 +292,7 @@ export const intro = [
       ),
       command(
         'Keep the agreed price',
-        'The organizer confirmed ₹60. Discard the unstaged ₹70 experiment. Check the file and the saved version afterwards.',
+        'The organizer confirmed ₹60. Discard the unstaged ₹70 experiment. Watch the file return to the staged price.',
         'git restore tickets.py',
         (r) => copySaved(r) && r.work[file] === source(60),
         'All three copies now agree. You have both commits and no outstanding changes.',
@@ -303,7 +303,7 @@ export const intro = [
         'The log command lists commits, newest first. The --oneline option keeps each entry short. Each short code is an ID that tells Git which commit you mean.',
         'git log --oneline',
         use('git log --oneline'),
-        'Select the earlier dot in the history to see the ₹50 version. Reading a version leaves your current file alone.',
+        'Select the first commit in the history to see the ₹50 version. Reading a version leaves your current file alone.',
         { out: 'history' },
       ),
     ],
